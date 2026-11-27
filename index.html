@@ -159,7 +159,7 @@
 <body>
   <header class="topbar no-print">
     <div class="topbar-inner">
-      <div class="brand-lockup">
+      <button type="button" class="brand-lockup" id="btn-brand-home" aria-label="Stroke Limit Golf Clubhouse Home">
         <span class="brand-flag" aria-hidden="true">
           <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
             <path d="M8 4v20" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
@@ -167,11 +167,11 @@
             <ellipse cx="8" cy="24.2" rx="4.5" ry="1.8" fill="#54B983" />
           </svg>
         </span>
-        <div>
-          <div class="brand-name">Stroke Limit Golf</div>
-          <div class="brand-sub" id="topbar-outing-label">Saturday Morning Scramble</div>
-        </div>
-      </div>
+        <span class="brand-text">
+          <span class="brand-name">Stroke Limit Golf</span>
+          <span class="brand-sub" id="topbar-outing-label">Saturday Morning Scramble</span>
+        </span>
+      </button>
 
       <div class="topbar-actions">
         <button type="button" class="btn-pill btn-qr-quick" id="btn-open-qr" aria-label="First-tee QR share">
@@ -187,14 +187,143 @@
   <div id="toast-banner" class="toast-banner hidden no-print" role="status" aria-live="polite"></div>
 
   <main class="app-main">
+    <!-- VIEW 0: CLUBHOUSE HOMEPAGE -->
+    <section id="view-home" class="view active" aria-label="Stroke Limit Golf Clubhouse Home">
+      <div class="home-hero">
+        <div class="home-eyebrow">Zero-Download Golf App | Free Satellite GPS + 1st-Tee QR Scramble</div>
+        <h1 class="home-headline">Play Faster. Track Yards. Settle the 19th Hole.</h1>
+        <p class="home-subcopy">Scan one QR code on the 1st tee to load your course, track live satellite yards to the pin, and enforce Double-Par Stroke Limit caps so slow groups keep moving. Finish the round with a crisp 19th-Hole scorecard you can text or print, with zero app store download and zero golfer logins.</p>
+
+        <div class="home-hero-actions">
+          <button type="button" class="btn btn-hero-primary" id="btn-home-open-score">Open Scorecard &amp; GPS (Free)</button>
+          <button type="button" class="btn btn-gold" id="btn-home-open-pass">Founding Golfer Pass ($39/yr)</button>
+        </div>
+
+        <div class="home-hero-gift-wrap">
+          <button type="button" class="btn-home-gift-link" id="btn-home-gift-voucher">Buying a Christmas Gift? Print a Gift Voucher &rarr;</button>
+        </div>
+
+        <div class="home-trust-row">
+          <span class="home-trust-pill">Safari &amp; Chrome Ready</span>
+          <span class="home-trust-pill">Holes 1 to 3 + GPS Free</span>
+          <span class="home-trust-pill">Offline PWA Support</span>
+        </div>
+      </div>
+
+      <div class="home-section-head">
+        <div class="card-kicker">BUILT FOR DAYLIGHT GOLF &amp; FAST PACE</div>
+        <h2 class="home-section-title">Everything Your Group Needs on the 1st Tee</h2>
+      </div>
+
+      <div class="home-features-grid">
+        <article class="card home-feature-card">
+          <div class="home-feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <path d="M14 14h3v3h-3zM19 14h2v7h-7v-2" />
+            </svg>
+          </div>
+          <h3 class="home-feature-title">1st-Tee QR Scramble</h3>
+          <p class="home-feature-copy">One tap generates a scannable QR code so buddies join your live round in 3 seconds with zero app download.</p>
+        </article>
+
+        <article class="card home-feature-card">
+          <div class="home-feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="7" />
+              <circle cx="12" cy="12" r="2.2" />
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+            </svg>
+          </div>
+          <h3 class="home-feature-title">Free Satellite GPS Rangefinder</h3>
+          <p class="home-feature-copy">Live front/center/back yardages, tap-to-measure layups, and Measure My Drive right in Safari or Chrome.</p>
+        </article>
+
+        <article class="card home-feature-card">
+          <div class="home-feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 20V5" />
+              <path d="M4 6l13 4-13 4" />
+              <path d="M16 17l2 2 4-4" />
+            </svg>
+          </div>
+          <h3 class="home-feature-title">Built-In Stroke Limit Caps</h3>
+          <p class="home-feature-copy">Automatic Double-Par, Triple-Bogey, or Max-8 caps keep pace of play moving and Skins honest.</p>
+        </article>
+
+        <article class="card home-feature-card">
+          <div class="home-feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="6" y="2" width="12" height="20" rx="2.5" />
+              <path d="M10 18h4" />
+              <path d="M9.5 10.5l2 2 3.5-3.5" />
+            </svg>
+          </div>
+          <h3 class="home-feature-title">Installable Offline PWA</h3>
+          <p class="home-feature-copy">Add to your iPhone or Android home screen for full-screen scoring even when cell signal dies on Hole 14.</p>
+        </article>
+      </div>
+
+      <div class="card home-pricing-card">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker">HONEST CLUBHOUSE PRICING</div>
+            <h2 class="home-pricing-title">Skip the $99 Golf Subscriptions</h2>
+          </div>
+          <span class="badge-emerald" id="home-pass-status-badge">Founding Rate Open</span>
+        </div>
+
+        <div class="home-compare-list" aria-label="Golf app price comparison">
+          <div class="home-compare-row is-competitor">
+            <span class="compare-name">18Birdies Premium</span>
+            <span class="compare-price-old">$99.99/yr</span>
+          </div>
+          <div class="home-compare-row is-competitor">
+            <span class="compare-name">Golfshot Pro</span>
+            <span class="compare-price-old">$79.99/yr</span>
+          </div>
+          <div class="home-compare-row is-winner">
+            <div>
+              <div class="compare-winner-label">Stroke Limit Golf</div>
+              <div class="compare-winner-detail">$9.99 Single Outing ($2.50/player) or $39/yr Founding Golfer Rate (Reg. $49/yr starting Jan 15, plus 15% off Pro Shop Drop #1)</div>
+            </div>
+            <div class="compare-winner-tag">$9.99 / $39</div>
+          </div>
+        </div>
+
+        <div class="home-pricing-actions">
+          <a id="btn-home-checkout-season" class="btn btn-gold" href="https://buy.stripe.com/5kQ5kD1Un9kx5v792h6g80t" target="_blank" rel="noopener">Get Founding Pass ($39/yr)</a>
+          <a id="btn-home-checkout-outing" class="btn btn-primary" href="https://buy.stripe.com/fZu7sL6aDdAN5v71zP6g80r" target="_blank" rel="noopener">Single Outing ($9.99)</a>
+          <button type="button" class="btn btn-outline" id="btn-home-try-free">Try Holes 1 to 3 + GPS Free</button>
+        </div>
+      </div>
+
+      <div class="card home-shop-teaser">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker">PRO SHOP DROP #1 &amp; HOLIDAY GIFTING</div>
+            <h2 class="card-title">Clubhouse Apparel + Printable Christmas Gift Voucher</h2>
+          </div>
+          <span class="badge-emerald">15% Early Access</span>
+        </div>
+        <p class="muted-copy">Preview small-batch Drop #1 gear (Clubhouse Rope Hat, Fairway Tech Polo, 19th-Hole Marker &amp; Divot Kit), join the 15% off waitlist, or personalize a print-ready Christmas Golfer Gift Voucher in 30 seconds.</p>
+        <div class="home-teaser-actions">
+          <button type="button" class="btn btn-primary" id="btn-home-proshop-teaser">Visit Pro Shop Drop #1</button>
+          <button type="button" class="btn btn-outline" id="btn-home-voucher-teaser">Print Christmas Gift Voucher</button>
+        </div>
+      </div>
+    </section>
+
     <!-- VIEW 1: SCORECARD -->
-    <section id="view-score" class="view active" aria-label="Hole Scorecard">
+    <section id="view-score" class="view" aria-label="Hole Scorecard">
       <div class="score-hero-strip no-print">
         <div class="hole-nav-row">
           <button type="button" class="btn-step-hole" id="btn-prev-hole" aria-label="Previous hole">&larr;</button>
           <div class="hole-center-meta">
             <div class="hole-title-row">
-              <h1 id="active-hole-heading">Hole 1</h1>
+              <h2 id="active-hole-heading" class="hole-heading">Hole 1</h2>
               <span class="badge-par" id="active-hole-par">Par 4</span>
               <span class="badge-yards" id="active-hole-yards">378 yds</span>
             </div>
@@ -688,7 +817,7 @@
 
   <!-- BOTTOM THUMB NAV -->
   <nav class="bottom-nav no-print" aria-label="Main navigation">
-    <button type="button" class="nav-tab active" data-nav="score">
+    <button type="button" class="nav-tab" data-nav="score">
       <span class="nav-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="4" y="3" width="16" height="18" rx="2" />

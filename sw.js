@@ -1,9 +1,9 @@
-// Stroke Limit Golf - Offline-First Service Worker (v1.2)
+// Stroke Limit Golf - Offline-First Service Worker (v1.3)
 // Cache-first for static app shell so offline scoring never breaks on Hole 14.
 // Network-first for map tiles and external CDN assets.
 
-const CACHE_NAME = "slg-static-v1.2";
-const TILE_CACHE_NAME = "slg-tiles-v1.2";
+const CACHE_NAME = "slg-static-v1.3";
+const TILE_CACHE_NAME = "slg-tiles-v1.3";
 
 const STATIC_ASSETS = [
   "/",

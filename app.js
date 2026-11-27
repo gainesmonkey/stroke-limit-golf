@@ -41,8 +41,18 @@ const VALID_PASS_CODES = {
 let state = loadState();
 let rangefinder = null;
 let toastTimer = null;
-let activeView = "score";
+let activeView = "home";
 let deferredInstallPrompt = null;
+
+function hasRecordedScores(currentState) {
+  if (!currentState || !Array.isArray(currentState.teams)) return false;
+  return currentState.teams.some((team) => {
+    if (!team || !team.scores || typeof team.scores !== "object") return false;
+    return Object.values(team.scores).some(
+      (val) => val !== undefined && val !== null && val !== ""
+    );
+  });
+}
 
 function loadState() {
   const fallback = createDefaultOuting();
@@ -129,10 +139,13 @@ function isHoleLocked(holeNumber) {
 function handleIncomingUrlParams() {
   const params = new URLSearchParams(window.location.search);
   let changedUrl = false;
+  let hadJoinParam = false;
+  let hadPassParam = false;
 
   // 1. Incoming 1st-Tee QR join payload (?join=...)
   const joinPayload = params.get("join");
   if (joinPayload) {
+    hadJoinParam = true;
     try {
       const joined = decodeOutingSharePayload(joinPayload);
       const keepLocalPass = state.passUnlocked;
@@ -152,7 +165,11 @@ function handleIncomingUrlParams() {
   }
 
   // 2. Instant post-checkout pass unlock (?pass=outing2026 | season2026 | group2026)
-  const passParam = (params.get("pass") || "").trim().toLowerCase();
+  const rawPassParam = params.get("pass");
+  const passParam = (rawPassParam || "").trim().toLowerCase();
+  if (rawPassParam !== null && rawPassParam.trim() !== "") {
+    hadPassParam = true;
+  }
   const matchedTier = URL_PASS_TOKENS[passParam];
   if (matchedTier) {
     applyPassUnlock(matchedTier);
@@ -170,9 +187,36 @@ function handleIncomingUrlParams() {
     const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`;
     window.history.replaceState({}, "", cleanUrl);
   }
+
+  return { hadJoinParam, hadPassParam };
 }
 
-function switchView(viewName) {
+function renderHomeView() {
+  renderTopBar();
+  const outingLink = document.getElementById("btn-home-checkout-outing");
+  const seasonLink = document.getElementById("btn-home-checkout-season");
+  const statusBadge = document.getElementById("home-pass-status-badge");
+
+  if (outingLink) outingLink.href = CHECKOUT_OUTING_URL;
+  if (seasonLink) seasonLink.href = CHECKOUT_SEASON_URL;
+  if (statusBadge) {
+    if (state.passUnlocked) {
+      statusBadge.textContent =
+        state.passTier === "season" ? "Season Pass Active" : "Outing Pass Active";
+    } else {
+      statusBadge.textContent = "Founding Rate Open";
+    }
+  }
+}
+
+function jumpToGiftVoucher() {
+  switchView("shop", { scroll: false });
+  setTimeout(() => {
+    document.getElementById("gift-voucher-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, 80);
+}
+
+function switchView(viewName, options = { scroll: true }) {
   activeView = viewName;
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
   document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
@@ -183,7 +227,12 @@ function switchView(viewName) {
   const navBtn = document.querySelector(`.nav-tab[data-nav="${viewName}"]`);
   if (navBtn) navBtn.classList.add("active");
 
-  if (viewName === "gps") {
+  const brandBtn = document.getElementById("btn-brand-home");
+  if (brandBtn) brandBtn.classList.toggle("is-home-active", viewName === "home");
+
+  if (viewName === "home") {
+    renderHomeView();
+  } else if (viewName === "gps") {
     const isFirstInit = !rangefinder;
     ensureRangefinder();
     if (rangefinder) rangefinder.invalidateSize(isFirstInit);
@@ -197,7 +246,9 @@ function switchView(viewName) {
     renderScoreView();
   }
 
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (options?.scroll !== false) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 }
 
 function renderTopBar() {
@@ -1028,9 +1079,18 @@ function bindEvents() {
     btn.addEventListener("click", () => switchView(btn.dataset.nav));
   });
 
-  // Topbar quick actions
+  // Topbar quick actions & brand home toggle
+  document.getElementById("btn-brand-home").addEventListener("click", () => switchView("home"));
   document.getElementById("btn-open-qr").addEventListener("click", () => switchView("outing"));
   document.getElementById("btn-pass-pill").addEventListener("click", openPassModal);
+
+  // Clubhouse Homepage actions
+  document.getElementById("btn-home-open-score").addEventListener("click", () => switchView("score"));
+  document.getElementById("btn-home-open-pass").addEventListener("click", openPassModal);
+  document.getElementById("btn-home-gift-voucher").addEventListener("click", jumpToGiftVoucher);
+  document.getElementById("btn-home-try-free").addEventListener("click", () => switchView("score"));
+  document.getElementById("btn-home-proshop-teaser").addEventListener("click", () => switchView("shop"));
+  document.getElementById("btn-home-voucher-teaser").addEventListener("click", jumpToGiftVoucher);
 
   // Hole navigation
   document.getElementById("btn-prev-hole").addEventListener("click", () => {
@@ -1437,10 +1497,7 @@ function bindEvents() {
 
   document.getElementById("btn-modal-gift-voucher").addEventListener("click", () => {
     closePassModal();
-    switchView("shop");
-    setTimeout(() => {
-      document.getElementById("gift-voucher-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
+    jumpToGiftVoucher();
   });
 
   // PWA Install on Home Screen
@@ -1560,6 +1617,7 @@ function bindEvents() {
       renderTopBar();
       setTimeout(() => {
         closePassModal();
+        if (activeView === "home") renderHomeView();
         if (activeView === "score") renderScoreView();
         if (activeView === "board") renderBoardView();
         if (activeView === "outing") renderOutingView();
@@ -1581,9 +1639,15 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-// Boot
-handleIncomingUrlParams();
+// Boot with smart auto-routing:
+// - Cold visitors / SEO / Christmas shoppers -> Clubhouse Homepage ("home")
+// - Returning mid-round golfers (1+ recorded score) or ?join= / ?pass= arrivals -> Scorecard ("score")
+const urlFlags = handleIncomingUrlParams();
 bindEvents();
-renderScoreView();
+const initialView =
+  urlFlags.hadJoinParam || urlFlags.hadPassParam || hasRecordedScores(state)
+    ? "score"
+    : "home";
+switchView(initialView, { scroll: false });
 renderVoucherPreview();
 updatePwaInstallUi();

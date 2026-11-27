@@ -74,6 +74,32 @@ button, input, select {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  padding: 3px 6px 3px 3px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.brand-lockup:hover,
+.brand-lockup:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(242, 210, 123, 0.55);
+  outline: none;
+}
+
+.brand-lockup.is-home-active {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(200, 155, 43, 0.5);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .brand-flag {
@@ -285,6 +311,248 @@ button, input, select {
   border-color: var(--gold-dark);
 }
 
+/* CLUBHOUSE HOMEPAGE VIEW */
+.home-hero {
+  background: linear-gradient(155deg, #0B3D2E 0%, #072A1F 100%);
+  color: #FFFFFF;
+  border-radius: 18px;
+  padding: 24px 18px 20px;
+  margin-bottom: 18px;
+  border: 2px solid var(--gold);
+  box-shadow: 0 12px 30px rgba(11, 61, 46, 0.22);
+}
+
+.home-eyebrow {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #F2D27B;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(242, 210, 123, 0.35);
+  padding: 5px 10px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+}
+
+.home-headline {
+  margin: 0 0 10px;
+  font-size: 1.88rem;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: #FFFFFF;
+}
+
+.home-subcopy {
+  margin: 0 0 18px;
+  color: #E3F0E9;
+  font-size: 0.98rem;
+  line-height: 1.52;
+}
+
+.home-hero-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.btn-hero-primary {
+  background: #FFFFFF;
+  color: var(--emerald);
+  border-color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+
+.btn-hero-primary:active {
+  background: var(--sand);
+}
+
+.home-hero-gift-wrap {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.btn-home-gift-link {
+  background: transparent;
+  border: none;
+  color: #F2D27B;
+  font-weight: 800;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 8px 6px;
+}
+
+.home-trust-row {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.home-trust-pill {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #CFE6DA;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.home-section-head {
+  margin: 4px 2px 10px;
+}
+
+.home-section-title {
+  margin: 4px 0 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--emerald);
+}
+
+.home-features-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.home-feature-card {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-feature-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--fairway-light);
+  border: 1.5px solid #B7DEC8;
+  color: var(--emerald);
+  display: grid;
+  place-items: center;
+}
+
+.home-feature-title {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--emerald);
+}
+
+.home-feature-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.home-pricing-card {
+  border-color: var(--gold);
+  background: #FFFEFA;
+}
+
+.home-pricing-title {
+  margin: 4px 0 0;
+  font-size: 1.28rem;
+  font-weight: 800;
+  color: var(--emerald);
+}
+
+.home-compare-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.home-compare-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--sand);
+}
+
+.home-compare-row.is-competitor {
+  color: var(--muted);
+}
+
+.compare-name {
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.compare-price-old {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.96rem;
+  color: var(--crimson);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  white-space: nowrap;
+}
+
+.home-compare-row.is-winner {
+  background: var(--fairway-light);
+  border-color: var(--fairway);
+  align-items: flex-start;
+}
+
+.compare-winner-label {
+  font-weight: 800;
+  font-size: 1.02rem;
+  color: var(--emerald);
+  margin-bottom: 3px;
+}
+
+.compare-winner-detail {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--charcoal);
+  line-height: 1.4;
+}
+
+.compare-winner-tag {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.92rem;
+  background: var(--emerald);
+  color: #F2D27B;
+  padding: 6px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.home-pricing-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.home-shop-teaser {
+  border-color: var(--emerald);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F5EF 100%);
+}
+
+.home-teaser-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
 /* SCORECARD VIEW */
 .score-hero-strip {
   background: var(--surface);
@@ -329,7 +597,8 @@ button, input, select {
   gap: 8px;
 }
 
-.hole-title-row h1 {
+.hole-title-row h1,
+.hole-title-row .hole-heading {
   margin: 0;
   font-size: 1.55rem;
   font-weight: 800;
@@ -1921,6 +2190,26 @@ button, input, select {
 
 /* DESKTOP REFINEMENTS */
 @media (min-width: 560px) {
+  .home-hero {
+    padding: 28px 26px 24px;
+  }
+
+  .home-headline {
+    font-size: 2.25rem;
+  }
+
+  .home-hero-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .home-features-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .home-teaser-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .pricing-tier-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -1935,6 +2224,10 @@ button, input, select {
 }
 
 @media (min-width: 640px) {
+  .home-pricing-actions {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
   .brand-sub {
     max-width: 340px;
   }
