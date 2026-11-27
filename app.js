@@ -19,12 +19,11 @@ import {
   exportScorecardPng
 } from "./scorecard.js";
 
-// Checkout and waitlist webhook endpoints for Stroke Limit Golf v1.1.
-// Configure post-purchase redirect URLs to:
-// - Single Outing Pass ($9.99): https://<your-domain>/?pass=outing2026
-// - Season Pass ($29/yr):       https://<your-domain>/?pass=season2026
-const CHECKOUT_OUTING_URL = "https://strokelimitgolf.com/checkout-outing-pass";
-const CHECKOUT_SEASON_URL = "https://strokelimitgolf.com/checkout-season-pass";
+// Live Stripe Payment Links (Gaines Capital LLC, automatic tax enabled)
+// - Single Outing Pass ($9.99): redirects to https://strokelimit.com/?pass=outing2026
+// - Season Pass ($29/yr):       redirects to https://strokelimit.com/?pass=season2026
+const CHECKOUT_OUTING_URL = "https://buy.stripe.com/fZu7sL6aDdAN5v71zP6g80r";
+const CHECKOUT_SEASON_URL = "https://buy.stripe.com/28E00jeH90O12iV92h6g80s";
 const PROSHOP_WEBHOOK_URL = "";
 const STORAGE_KEY = "stroke_limit_golf_state_v1";
 const PROSHOP_WAITLIST_KEY = "stroke_limit_proshop_waitlist_v1";
