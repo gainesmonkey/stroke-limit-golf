@@ -1557,6 +1557,208 @@ button, input, select {
   color: var(--muted);
 }
 
+.tier-anchor {
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--crimson);
+}
+
+.modal-gift-row {
+  margin-top: 10px;
+  text-align: center;
+}
+
+.btn-link-gift {
+  background: transparent;
+  border: none;
+  color: var(--emerald);
+  font-weight: 800;
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 6px 8px;
+}
+
+/* PWA INSTALL & iOS HELPER */
+.pwa-install-card {
+  border-color: var(--fairway);
+  background: #F4FAF6;
+}
+
+.ios-steps-list {
+  margin: 0 0 18px;
+  padding-left: 20px;
+  color: var(--charcoal);
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.ios-steps-list li {
+  margin-bottom: 10px;
+}
+
+/* CHRISTMAS GOLFER GIFT VOUCHER */
+.gift-voucher-card {
+  border-color: var(--gold);
+  background: #FFFEFA;
+}
+
+.voucher-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.voucher-preview-shell {
+  background: linear-gradient(155deg, #0B3D2E 0%, #072A1F 100%);
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: 0 10px 28px rgba(11, 61, 46, 0.22);
+  margin-bottom: 14px;
+}
+
+.voucher-inner-frame {
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  padding: 18px 16px;
+  color: #FFFFFF;
+  position: relative;
+}
+
+.voucher-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.voucher-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #F2D27B;
+}
+
+.voucher-rate-pill {
+  background: var(--gold);
+  color: #141A17;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 999px;
+}
+
+.voucher-brand-line {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #FFFFFF;
+  line-height: 1.15;
+}
+
+.voucher-pass-line {
+  margin-top: 4px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #CFE6DA;
+  margin-bottom: 14px;
+}
+
+.voucher-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.voucher-meta-box {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(200, 155, 43, 0.45);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.voucher-meta-label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: #F2D27B;
+  margin-bottom: 3px;
+}
+
+.voucher-meta-val {
+  display: block;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  word-break: break-word;
+}
+
+.voucher-personal-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  background: rgba(247, 245, 239, 0.1);
+  border-left: 3px solid var(--gold);
+  border-radius: 6px;
+  font-size: 0.92rem;
+  font-style: italic;
+  color: #F7F5EF;
+}
+
+.voucher-unlock-box {
+  background: var(--sand);
+  color: var(--charcoal);
+  border-radius: 10px;
+  padding: 11px 12px;
+  border: 1.5px solid var(--gold);
+  margin-bottom: 12px;
+}
+
+.voucher-unlock-label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: var(--emerald);
+  margin-bottom: 2px;
+}
+
+.voucher-unlock-copy {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--charcoal);
+}
+
+.voucher-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #B7D4C5;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.voucher-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
 .tier-sub {
   margin: 4px 0 12px;
   font-size: 0.82rem;
@@ -1741,6 +1943,18 @@ button, input, select {
     grid-template-columns: repeat(3, 1fr);
   }
 
+  .voucher-form-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .voucher-note-field {
+    grid-column: 1 / -1;
+  }
+
+  .voucher-actions {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
   .qr-layout {
     grid-template-columns: 240px 1fr;
   }
@@ -1767,7 +1981,7 @@ button, input, select {
   }
 }
 
-/* 19TH-HOLE PRINT STYLES */
+/* 19TH-HOLE & GIFT VOUCHER PRINT STYLES */
 @media print {
   body {
     background: #FFFFFF;
@@ -1784,6 +1998,31 @@ button, input, select {
 
   #view-board {
     display: block !important;
+  }
+
+  body.printing-voucher #view-board {
+    display: none !important;
+  }
+
+  body.printing-voucher #view-shop {
+    display: block !important;
+  }
+
+  body.printing-voucher #view-shop > *:not(#gift-voucher-card) {
+    display: none !important;
+  }
+
+  body.printing-voucher #gift-voucher-card {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  body.printing-voucher .voucher-preview-shell {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    box-shadow: none;
   }
 
   .card {

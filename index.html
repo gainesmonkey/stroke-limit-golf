@@ -4,10 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0B3D2E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Stroke Limit" />
   <meta name="robots" content="index, follow" />
   <title>Stroke Limit Golf | Zero-Download Golf GPS &amp; QR Scorecard</title>
   <meta name="description" content="Zero-download golf GPS rangefinder and QR code party scramble scorecard. Enforce stroke limit golf pace of play with live yards to the pin in any browser." />
   <link rel="canonical" href="https://strokelimit.com/" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B3D2E'/%3E%3Cpath d='M22 14v36' stroke='%23FFFFFF' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M24 16l22 8-22 8z' fill='%23C89B2B'/%3E%3Cellipse cx='22' cy='51' rx='10' ry='3.5' fill='%231B6B46'/%3E%3C/svg%3E" />
 
   <!-- Open Graph / Social Share -->
@@ -85,19 +92,19 @@
           },
           {
             "@type": "Offer",
-            "name": "Season Pass",
-            "price": "29.00",
+            "name": "Season Pass (Founding Golfer Rate)",
+            "price": "39.00",
             "priceCurrency": "USD",
             "availability": "https://schema.org/InStock",
             "url": "https://strokelimit.com/",
             "priceSpecification": {
               "@type": "UnitPriceSpecification",
-              "price": "29.00",
+              "price": "39.00",
               "priceCurrency": "USD",
               "billingDuration": 1,
               "unitCode": "ANN"
             },
-            "description": "Annual $29.00 per year pass covering unlimited rounds and party scrambles all season, full live GPS rangefinder and drive tracker, unlimited 19th-hole exports, plus 15% off Stroke Limit Pro Shop apparel drops."
+            "description": "Annual $39.00 per year Founding Golfer pass through Jan 14, 2027 (regular $49.00/yr starting Jan 15, 2027) covering unlimited rounds and party scrambles all season, full live GPS rangefinder and drive tracker, unlimited 19th-hole exports, plus 15% off Stroke Limit Pro Shop apparel drops."
           }
         ]
       },
@@ -134,7 +141,7 @@
             "name": "How much does Stroke Limit Golf cost?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Holes 1 through 3 and the live GPS rangefinder are free to test anytime. Unlock all 18 holes and party side games with a $9.99 one-time Single Outing Pass ($2.50 per player in a foursome) or upgrade to the $29.00 per year Season Pass for unlimited rounds plus 15% off Pro Shop apparel drops."
+              "text": "Holes 1 through 3 and the live GPS rangefinder are free to test anytime. Unlock all 18 holes and party side games with a $9.99 one-time Single Outing Pass ($2.50 per player in a foursome) or lock in the $39.00 per year Founding Golfer Season Pass through Jan 14 (regular $49.00/yr starting Jan 15, 2027) for unlimited rounds plus 15% off Pro Shop apparel drops."
             }
           }
         ]
@@ -171,7 +178,7 @@
           QR Share
         </button>
         <button type="button" class="btn-pill btn-pass" id="btn-pass-pill">
-          $9.99 / $29 Pass
+          $9.99 / $39 Pass
         </button>
       </div>
     </div>
@@ -205,9 +212,9 @@
       <div id="hole-lock-banner" class="lock-card hidden no-print">
         <div class="lock-card-eyebrow">FREE 3-HOLE PREVIEW COMPLETE</div>
         <h2>Unlock All 18 Holes for the Whole Group</h2>
-        <p>Holes 1 through 3 and the live GPS rangefinder are free to test on the practice green or from your desk. Grab a $9.99 Single Outing Pass ($2.50/player in a foursome) or upgrade to the $29/yr Season Pass for unlimited rounds plus 15% off Pro Shop drops.</p>
+        <p>Holes 1 through 3 and the live GPS rangefinder are free to test on the practice green or from your desk. Grab a $9.99 Single Outing Pass ($2.50/player in a foursome) or lock in the $39/yr Founding Golfer Season Pass (regular $49/yr starting Jan 15) for unlimited rounds plus 15% off Pro Shop drops.</p>
         <div class="lock-card-actions">
-          <button type="button" class="btn btn-gold" id="btn-unlock-from-hole">Unlock Pass ($9.99 Outing / $29 Yr)</button>
+          <button type="button" class="btn btn-gold" id="btn-unlock-from-hole">Unlock Pass ($9.99 Outing / $39 Yr)</button>
           <button type="button" class="btn btn-outline" id="btn-back-to-hole-1">Back to Hole 1</button>
         </div>
       </div>
@@ -387,6 +394,18 @@
             <div class="qr-meta" id="qr-meta-caption">QR ready</div>
           </div>
         </div>
+      </div>
+
+      <div class="card pwa-install-card no-print" id="install-pwa-card">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker">OFFLINE COURSE MODE</div>
+            <h2 class="card-title">Install on Home Screen</h2>
+          </div>
+          <span class="badge-emerald" id="pwa-install-badge">Zero App Store</span>
+        </div>
+        <p class="muted-copy" id="pwa-install-copy">Add Stroke Limit Golf to your home screen for one-tap full-screen scoring and offline scorecard backup when signal drops on Hole 14.</p>
+        <button type="button" class="btn btn-primary btn-full" id="btn-install-pwa">Install on Home Screen</button>
       </div>
 
       <div class="card setup-card">
@@ -577,7 +596,73 @@
         </article>
       </div>
 
-      <div class="card proshop-waitlist-card">
+      <div class="card gift-voucher-card" id="gift-voucher-card">
+        <div class="card-header-row no-print">
+          <div>
+            <div class="card-kicker">INSTANT HOLIDAY GIFT</div>
+            <h2 class="card-title">Gifting a Season Pass for Christmas?</h2>
+          </div>
+          <span class="badge-emerald">Print or PNG</span>
+        </div>
+        <p class="muted-copy no-print">Personalize a Clubhouse Emerald &amp; Championship Gold Christmas Golfer Gift Voucher below. Download a crisp PNG or print to PDF to tuck inside a card or stocking.</p>
+
+        <div class="voucher-form-grid no-print">
+          <label class="field">
+            <span>Golfer Name</span>
+            <input type="text" id="input-voucher-to" maxlength="40" placeholder="e.g. Dad / Mike" />
+          </label>
+          <label class="field">
+            <span>Gift From</span>
+            <input type="text" id="input-voucher-from" maxlength="40" placeholder="e.g. Matt" />
+          </label>
+          <label class="field voucher-note-field">
+            <span>Personal Note</span>
+            <input type="text" id="input-voucher-note" maxlength="110" placeholder="Unlimited 2027 rounds and fast pace of play. Merry Christmas!" />
+          </label>
+        </div>
+
+        <div class="voucher-preview-shell" id="voucher-preview" aria-label="Printable Christmas Golfer Gift Voucher">
+          <div class="voucher-inner-frame">
+            <div class="voucher-top-row">
+              <span class="voucher-eyebrow">CHRISTMAS FOUNDING GOLFER GIFT VOUCHER</span>
+              <span class="voucher-rate-pill">$39/yr Founding Rate (Reg. $49/yr)</span>
+            </div>
+            <div class="voucher-brand-line">Stroke Limit Golf</div>
+            <div class="voucher-pass-line">2027 Season Pass &middot; Unlimited Rounds + 15% Off Pro Shop</div>
+
+            <div class="voucher-meta-grid">
+              <div class="voucher-meta-box">
+                <span class="voucher-meta-label">PRESENTED TO</span>
+                <strong class="voucher-meta-val" id="voucher-preview-to">Favorite Golfer</strong>
+              </div>
+              <div class="voucher-meta-box">
+                <span class="voucher-meta-label">GIFT FROM</span>
+                <strong class="voucher-meta-val" id="voucher-preview-from">Your Golf Crew</strong>
+              </div>
+            </div>
+
+            <p class="voucher-personal-note" id="voucher-preview-note">&ldquo;Unlimited 2027 rounds and fast pace of play. Merry Christmas!&rdquo;</p>
+
+            <div class="voucher-unlock-box" id="voucher-preview-unlock">
+              <span class="voucher-unlock-label" id="voucher-preview-unlock-label">UNLOCK CODE</span>
+              <span class="voucher-unlock-copy" id="voucher-preview-unlock-copy">Enter the code from your confirmation email or scan your receipt link at strokelimit.com</span>
+            </div>
+
+            <div class="voucher-footer-row">
+              <span>strokelimit.com</span>
+              <span>Zero-Download Golf GPS &amp; QR Scorecard</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="voucher-actions no-print">
+          <button type="button" class="btn btn-primary" id="btn-download-voucher-png">Download Voucher PNG</button>
+          <button type="button" class="btn btn-outline" id="btn-print-voucher">Print / Save PDF</button>
+          <a id="btn-voucher-buy-pass" class="btn btn-gold" href="#" target="_blank" rel="noopener">Buy $39/yr Founding Pass</a>
+        </div>
+      </div>
+
+      <div class="card proshop-waitlist-card no-print">
         <div class="card-header-row">
           <div>
             <div class="card-kicker">EARLY ACCESS + 15% OFF</div>
@@ -652,7 +737,7 @@
     </button>
   </nav>
 
-  <!-- 2-TIER PASS UNLOCK MODAL ($9.99 SINGLE OUTING + $29/YR SEASON PASS) -->
+  <!-- 2-TIER PASS UNLOCK MODAL ($9.99 SINGLE OUTING + $39/YR FOUNDING SEASON PASS) -->
   <div id="pass-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="pass-modal-title">
     <div class="modal-sheet modal-pass">
       <button type="button" class="modal-close" id="btn-close-pass-modal" aria-label="Close pass modal">&times;</button>
@@ -665,7 +750,7 @@
         <p id="pass-unlocked-desc">All 18 holes, QR joins, and 19th-Hole exports are unlocked on this device and any phone joining your QR link.</p>
         <div id="pass-upgrade-season-wrap" class="pass-upgrade-row hidden">
           <a id="btn-upgrade-season-link" class="btn btn-gold btn-full" href="#" target="_blank" rel="noopener">
-            Upgrade to Season Pass ($29/yr + 15% Off Pro Shop)
+            Upgrade to Season Pass ($39/yr Founding Rate - Regular $49/yr)
           </a>
         </div>
       </div>
@@ -692,13 +777,14 @@
           </div>
 
           <div class="tier-card tier-card-featured">
-            <div class="tier-badge tier-badge-gold">BEST VALUE</div>
+            <div class="tier-badge tier-badge-gold">FOUNDING GOLFER RATE</div>
             <h3 class="tier-name">Season Pass</h3>
             <div class="tier-price-row">
-              <span class="tier-price">$29</span>
+              <span class="tier-price">$39</span>
               <span class="tier-period">/year</span>
+              <span class="tier-anchor">$49/yr</span>
             </div>
-            <div class="tier-sub">Unlimited rounds all season</div>
+            <div class="tier-sub">Christmas Founding Golfer Rate through Jan 14 - Regular $49/yr</div>
             <ul class="tier-list">
               <li>Unlimited rounds &amp; scrambles all season</li>
               <li>Full live GPS rangefinder &amp; drive tracker</li>
@@ -706,12 +792,15 @@
               <li><strong>15% off Stroke Limit Pro Shop apparel drops</strong></li>
             </ul>
             <a id="btn-checkout-season" class="btn btn-gold btn-full" href="#" target="_blank" rel="noopener">
-              Get Season Pass ($29/yr)
+              Get Season Pass ($39/yr)
             </a>
           </div>
         </div>
 
         <p class="checkout-note" id="checkout-note">Instant unlock right after checkout. Works on iPhone and Android browsers.</p>
+        <div class="modal-gift-row">
+          <button type="button" class="btn-link-gift" id="btn-modal-gift-voucher">Gifting a Season Pass for Christmas? Print a Gift Voucher &rarr;</button>
+        </div>
 
         <div class="code-divider"><span>Already have a Pass Code?</span></div>
 
@@ -721,6 +810,21 @@
         </form>
         <div id="code-feedback" class="code-feedback" role="alert"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- iOS SAFARI INSTALL HELPER MODAL -->
+  <div id="ios-install-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="ios-install-title">
+    <div class="modal-sheet modal-compact">
+      <button type="button" class="modal-close" id="btn-close-ios-modal" aria-label="Close home screen guide">&times;</button>
+      <div class="modal-eyebrow">IPHONE &amp; IPAD HOME SCREEN</div>
+      <h2 id="ios-install-title">Add to Home Screen in 2 Taps</h2>
+      <p class="modal-lead">Zero App Store download. Save Stroke Limit Golf as a full-screen offline icon on your iPhone.</p>
+      <ol class="ios-steps-list">
+        <li><strong>Tap the Share icon</strong> at the bottom of Safari (the square with the upward arrow).</li>
+        <li>Scroll down, tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong> in the top-right corner.</li>
+      </ol>
+      <button type="button" class="btn btn-primary btn-full" id="btn-ios-install-done">Got It</button>
     </div>
   </div>
 

@@ -20,11 +20,11 @@ import {
 } from "./scorecard.js";
 
 // Live Stripe Payment Links (Gaines Capital LLC, automatic tax enabled)
-// - Single Outing Pass ($9.99): redirects to https://strokelimit.com/?pass=outing2026
-// - Season Pass ($29/yr):       redirects to https://strokelimit.com/?pass=season2026
+// - Single Outing Pass ($9.99):             redirects to https://strokelimit.com/?pass=outing2026
+// - Season Pass ($39/yr Founding Golfer):   redirects to https://strokelimit.com/?pass=season2026
 const CHECKOUT_OUTING_URL = "https://buy.stripe.com/fZu7sL6aDdAN5v71zP6g80r";
-const CHECKOUT_SEASON_URL = "https://buy.stripe.com/28E00jeH90O12iV92h6g80s";
-const PROSHOP_WEBHOOK_URL = "";
+const CHECKOUT_SEASON_URL = "https://buy.stripe.com/5kQ5kD1Un9kx5v792h6g80t";
+const PROSHOP_WEBHOOK_URL = "https://hook.us2.make.com/lw6hbts20t0j3x6p5vz8dep7ckx3mcd2";
 const STORAGE_KEY = "stroke_limit_golf_state_v1";
 const PROSHOP_WAITLIST_KEY = "stroke_limit_proshop_waitlist_v1";
 const URL_PASS_TOKENS = {
@@ -42,6 +42,7 @@ let state = loadState();
 let rangefinder = null;
 let toastTimer = null;
 let activeView = "score";
+let deferredInstallPrompt = null;
 
 function loadState() {
   const fallback = createDefaultOuting();
@@ -206,7 +207,7 @@ function renderTopBar() {
     passBtn.textContent = state.passTier === "season" ? "Season Pass Active" : "Outing Pass Active";
     passBtn.classList.add("is-unlocked");
   } else {
-    passBtn.textContent = "$9.99 / $29 Pass";
+    passBtn.textContent = "$9.99 / $39 Pass";
     passBtn.classList.remove("is-unlocked");
   }
 }
@@ -712,11 +713,232 @@ function renderOutingView() {
     .join("");
 
   renderQrCode();
+  updatePwaInstallUi();
+}
+
+function isStandaloneMode() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true
+  );
+}
+
+function updatePwaInstallUi() {
+  const btn = document.getElementById("btn-install-pwa");
+  const badge = document.getElementById("pwa-install-badge");
+  const copy = document.getElementById("pwa-install-copy");
+  if (!btn || !badge || !copy) return;
+
+  if (isStandaloneMode()) {
+    badge.textContent = "Installed";
+    copy.textContent = "Stroke Limit Golf is installed on your home screen with offline scorecard support ready for Hole 14.";
+    btn.textContent = "Installed on Home Screen";
+    btn.disabled = true;
+  } else {
+    badge.textContent = deferredInstallPrompt ? "1-Tap Install" : "Zero App Store";
+    copy.textContent = "Add Stroke Limit Golf to your home screen for one-tap full-screen scoring and offline scorecard backup when signal drops on Hole 14.";
+    btn.textContent = "Install on Home Screen";
+    btn.disabled = false;
+  }
+}
+
+function openIosInstallModal() {
+  document.getElementById("ios-install-modal").classList.remove("hidden");
+}
+
+function closeIosInstallModal() {
+  document.getElementById("ios-install-modal").classList.add("hidden");
+}
+
+function getVoucherData() {
+  const toVal = (document.getElementById("input-voucher-to")?.value || "").trim() || "Favorite Golfer";
+  const fromVal = (document.getElementById("input-voucher-from")?.value || "").trim() || "Your Golf Crew";
+  const noteVal =
+    (document.getElementById("input-voucher-note")?.value || "").trim() ||
+    "Unlimited 2027 rounds and fast pace of play. Merry Christmas!";
+  const isSeason = state.passUnlocked && state.passTier === "season";
+  return {
+    to: toVal,
+    from: fromVal,
+    note: noteVal,
+    isSeason,
+    unlockLabel: isSeason ? "PASS STATUS" : "UNLOCK CODE",
+    unlockCopy: isSeason
+      ? "Season Pass Active on This Device - Redeem via your confirmation email or receipt link at strokelimit.com"
+      : "Enter the code from your confirmation email or scan your receipt link at strokelimit.com"
+  };
+}
+
+function renderVoucherPreview() {
+  const data = getVoucherData();
+  const toEl = document.getElementById("voucher-preview-to");
+  const fromEl = document.getElementById("voucher-preview-from");
+  const noteEl = document.getElementById("voucher-preview-note");
+  const unlockLabelEl = document.getElementById("voucher-preview-unlock-label");
+  const unlockCopyEl = document.getElementById("voucher-preview-unlock-copy");
+  const buyBtn = document.getElementById("btn-voucher-buy-pass");
+
+  if (toEl) toEl.textContent = data.to;
+  if (fromEl) fromEl.textContent = data.from;
+  if (noteEl) noteEl.textContent = `"${data.note}"`;
+  if (unlockLabelEl) unlockLabelEl.textContent = data.unlockLabel;
+  if (unlockCopyEl) unlockCopyEl.textContent = data.unlockCopy;
+  if (buyBtn) buyBtn.href = CHECKOUT_SEASON_URL;
+}
+
+function wrapCanvasText(ctx, text, maxWidth) {
+  const words = text.split(/\s+/);
+  const lines = [];
+  let current = "";
+  words.forEach((word) => {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = candidate;
+    }
+  });
+  if (current) lines.push(current);
+  return lines;
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function exportVoucherPng() {
+  const data = getVoucherData();
+  const width = 1200;
+  const height = 760;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  // Clubhouse Emerald background gradient
+  const grad = ctx.createLinearGradient(0, 0, width, height);
+  grad.addColorStop(0, "#0B3D2E");
+  grad.addColorStop(1, "#072A1F");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Outer & inner Championship Gold certificate border
+  drawRoundedRect(ctx, 28, 28, width - 56, height - 56, 26);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = "#C89B2B";
+  ctx.stroke();
+
+  drawRoundedRect(ctx, 44, 44, width - 88, height - 88, 18);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(242, 210, 123, 0.45)";
+  ctx.stroke();
+
+  // Top eyebrow + rate pill
+  ctx.fillStyle = "#F2D27B";
+  ctx.font = "800 22px system-ui, -apple-system, sans-serif";
+  ctx.fillText("CHRISTMAS FOUNDING GOLFER GIFT VOUCHER", 82, 106);
+
+  drawRoundedRect(ctx, 770, 74, 348, 46, 23);
+  ctx.fillStyle = "#C89B2B";
+  ctx.fill();
+  ctx.fillStyle = "#141A17";
+  ctx.font = "800 20px system-ui, -apple-system, sans-serif";
+  ctx.fillText("$39/yr Founding Rate (Reg. $49/yr)", 794, 104);
+
+  // Title & subheading
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "800 58px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Stroke Limit Golf", 82, 184);
+
+  ctx.fillStyle = "#CFE6DA";
+  ctx.font = "700 26px system-ui, -apple-system, sans-serif";
+  ctx.fillText("2027 Season Pass  |  Unlimited Rounds + 15% Off Pro Shop", 82, 228);
+
+  // Gold divider
+  ctx.fillStyle = "#C89B2B";
+  ctx.fillRect(82, 252, width - 164, 3);
+
+  // Presented To & Gift From boxes
+  const boxY = 282;
+  const boxW = 496;
+  const boxH = 112;
+  [
+    { x: 82, label: "PRESENTED TO", val: data.to },
+    { x: 622, label: "GIFT FROM", val: data.from }
+  ].forEach((item) => {
+    drawRoundedRect(ctx, item.x, boxY, boxW, boxH, 14);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(200, 155, 43, 0.55)";
+    ctx.stroke();
+
+    ctx.fillStyle = "#F2D27B";
+    ctx.font = "800 18px system-ui, -apple-system, sans-serif";
+    ctx.fillText(item.label, item.x + 24, boxY + 38);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "800 32px system-ui, -apple-system, sans-serif";
+    ctx.fillText(item.val.slice(0, 26), item.x + 24, boxY + 84);
+  });
+
+  // Personal note bar
+  drawRoundedRect(ctx, 82, 420, width - 164, 104, 12);
+  ctx.fillStyle = "rgba(247, 245, 239, 0.11)";
+  ctx.fill();
+  ctx.fillStyle = "#C89B2B";
+  ctx.fillRect(82, 420, 8, 104);
+
+  ctx.fillStyle = "#F7F5EF";
+  ctx.font = "italic 600 24px system-ui, -apple-system, sans-serif";
+  const noteLines = wrapCanvasText(ctx, `"${data.note}"`, width - 220).slice(0, 2);
+  noteLines.forEach((line, idx) => {
+    ctx.fillText(line, 112, 464 + idx * 34);
+  });
+
+  // Unlock / status box (Warm Sand)
+  drawRoundedRect(ctx, 82, 548, width - 164, 108, 14);
+  ctx.fillStyle = "#F7F5EF";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#C89B2B";
+  ctx.stroke();
+
+  ctx.fillStyle = "#0B3D2E";
+  ctx.font = "800 18px system-ui, -apple-system, sans-serif";
+  ctx.fillText(data.unlockLabel, 108, 584);
+
+  ctx.fillStyle = "#141A17";
+  ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+  const unlockLines = wrapCanvasText(ctx, data.unlockCopy, width - 220).slice(0, 2);
+  unlockLines.forEach((line, idx) => {
+    ctx.fillText(line, 108, 616 + idx * 28);
+  });
+
+  // Footer
+  ctx.fillStyle = "#B7D4C5";
+  ctx.font = "700 20px system-ui, -apple-system, sans-serif";
+  ctx.fillText("strokelimit.com", 82, 696);
+  ctx.fillText("Zero-Download Golf GPS & QR Scorecard", 706, 696);
+
+  return canvas.toDataURL("image/png");
 }
 
 // VIEW 5: PRO SHOP (COMING SOON)
 function renderShopView() {
   renderTopBar();
+  renderVoucherPreview();
   const isSeason = state.passUnlocked && state.passTier === "season";
   const perkEl = document.getElementById("proshop-member-perk");
   const viewPassBtn = document.getElementById("btn-shop-view-pass");
@@ -985,7 +1207,7 @@ function bindEvents() {
   document.getElementById("btn-download-png").addEventListener("click", () => {
     if (!state.passUnlocked) {
       openPassModal();
-      showToast("Unlock the $9.99 Outing Pass or $29/yr Season Pass to export the 19th-Hole PNG card.");
+      showToast("Unlock the $9.99 Outing Pass or $39/yr Season Pass to export the 19th-Hole PNG card.");
       return;
     }
     const dataUrl = exportScorecardPng(state);
@@ -1181,8 +1403,86 @@ function bindEvents() {
     showToast("Outing reset to fresh defaults.");
   });
 
-  // Pro Shop waitlist & perk actions
+  // Pro Shop waitlist, gift voucher & perk actions
   document.getElementById("btn-shop-view-pass").addEventListener("click", openPassModal);
+
+  ["input-voucher-to", "input-voucher-from", "input-voucher-note"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("input", renderVoucherPreview);
+  });
+
+  document.getElementById("btn-download-voucher-png").addEventListener("click", () => {
+    const dataUrl = exportVoucherPng();
+    const link = document.createElement("a");
+    const slug = (document.getElementById("input-voucher-to")?.value || "golfer")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "golfer";
+    link.download = `stroke-limit-christmas-voucher-${slug}.png`;
+    link.href = dataUrl;
+    link.click();
+    showToast("Christmas Golfer Gift Voucher PNG saved.");
+  });
+
+  document.getElementById("btn-print-voucher").addEventListener("click", () => {
+    document.body.classList.add("printing-voucher");
+    const cleanup = () => {
+      document.body.classList.remove("printing-voucher");
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
+  });
+
+  document.getElementById("btn-modal-gift-voucher").addEventListener("click", () => {
+    closePassModal();
+    switchView("shop");
+    setTimeout(() => {
+      document.getElementById("gift-voucher-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  });
+
+  // PWA Install on Home Screen
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    updatePwaInstallUi();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    updatePwaInstallUi();
+    showToast("Stroke Limit Golf added to your home screen.");
+  });
+
+  document.getElementById("btn-install-pwa").addEventListener("click", async () => {
+    if (isStandaloneMode()) {
+      showToast("Stroke Limit Golf is already installed on your home screen.");
+      return;
+    }
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      try {
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          showToast("Installing Stroke Limit Golf to your home screen.");
+        }
+      } catch {
+        // User dismissed or browser cancelled
+      }
+      deferredInstallPrompt = null;
+      updatePwaInstallUi();
+    } else {
+      openIosInstallModal();
+    }
+  });
+
+  document.getElementById("btn-close-ios-modal").addEventListener("click", closeIosInstallModal);
+  document.getElementById("btn-ios-install-done").addEventListener("click", closeIosInstallModal);
+  document.getElementById("ios-install-modal").addEventListener("click", (e) => {
+    if (e.target.id === "ios-install-modal") closeIosInstallModal();
+  });
 
   document.getElementById("proshop-waitlist-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1200,21 +1500,30 @@ function bindEvents() {
     feedback.textContent = "";
     submitBtn.disabled = true;
 
+    const nowIso = new Date().toISOString();
+    const activeTier = state.passUnlocked ? (state.passTier || "outing") : "free";
     const entry = {
       email,
       source: "stroke_limit_pro_shop_drop_1",
-      passTier: state.passUnlocked ? (state.passTier || "outing") : "free",
-      joinedAt: new Date().toISOString()
+      tier: activeTier,
+      passTier: activeTier,
+      timestamp: nowIso,
+      joinedAt: nowIso
     };
 
     if (PROSHOP_WEBHOOK_URL) {
       fetch(PROSHOP_WEBHOOK_URL, {
         method: "POST",
-        mode: "no-cors",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(entry)
       }).catch(() => {
-        // Local persistence still confirms waitlist signup cleanly
+        // Fallback no-cors post if strict browser CORS policy blocks preflight
+        fetch(PROSHOP_WEBHOOK_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify(entry)
+        }).catch(() => {});
       });
     }
 
@@ -1263,7 +1572,18 @@ function bindEvents() {
   });
 }
 
+// Register offline-first Service Worker
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+      // Ignore SW registration failures in restricted/file contexts
+    });
+  });
+}
+
 // Boot
 handleIncomingUrlParams();
 bindEvents();
 renderScoreView();
+renderVoucherPreview();
+updatePwaInstallUi();
