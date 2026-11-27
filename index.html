@@ -4,9 +4,145 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0B3D2E" />
-  <meta name="description" content="Zero-download party golf scramble scorecard, automatic stroke limit caps, instant first-tee QR join, and free live GPS yardage to the pin." />
-  <title>Stroke Limit Golf | Zero-Download Scorecard &amp; GPS Rangefinder</title>
+  <meta name="robots" content="index, follow" />
+  <title>Stroke Limit Golf | Zero-Download Golf GPS &amp; QR Scorecard</title>
+  <meta name="description" content="Zero-download golf GPS rangefinder and QR code party scramble scorecard. Enforce stroke limit golf pace of play with live yards to the pin in any browser." />
+  <link rel="canonical" href="https://strokelimit.com/" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B3D2E'/%3E%3Cpath d='M22 14v36' stroke='%23FFFFFF' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M24 16l22 8-22 8z' fill='%23C89B2B'/%3E%3Cellipse cx='22' cy='51' rx='10' ry='3.5' fill='%231B6B46'/%3E%3C/svg%3E" />
+
+  <!-- Open Graph / Social Share -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Stroke Limit Golf" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:url" content="https://strokelimit.com/" />
+  <meta property="og:title" content="Stroke Limit Golf | Zero-Download Golf GPS &amp; QR Scorecard" />
+  <meta property="og:description" content="Zero-download golf GPS rangefinder and QR code party scramble scorecard. Enforce stroke limit golf pace of play with live yards to the pin in any browser." />
+  <meta property="og:image" content="https://strokelimit.com/og-card.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Stroke Limit Golf zero-download golf GPS rangefinder and first-tee QR party scramble scorecard" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Stroke Limit Golf | Zero-Download Golf GPS &amp; QR Scorecard" />
+  <meta name="twitter:description" content="Zero-download golf GPS rangefinder and QR code party scramble scorecard. Enforce stroke limit golf pace of play with live yards to the pin in any browser." />
+  <meta name="twitter:image" content="https://strokelimit.com/og-card.png" />
+  <meta name="twitter:image:alt" content="Stroke Limit Golf zero-download golf GPS rangefinder and first-tee QR party scramble scorecard" />
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://strokelimit.com/#organization",
+        "name": "Stroke Limit Golf",
+        "url": "https://strokelimit.com/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://strokelimit.com/og-card.png",
+          "width": 1200,
+          "height": 630
+        },
+        "parentOrganization": {
+          "@type": "Organization",
+          "name": "Gaines Capital LLC"
+        }
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://strokelimit.com/#webapp",
+        "name": "Stroke Limit Golf",
+        "url": "https://strokelimit.com/",
+        "image": "https://strokelimit.com/og-card.png",
+        "applicationCategory": "SportsApplication",
+        "operatingSystem": "Web Browser, iOS Safari, Android Chrome",
+        "browserRequirements": "Requires a modern mobile or desktop web browser with JavaScript enabled",
+        "isAccessibleForFree": true,
+        "description": "Zero-download golf GPS rangefinder, first-tee QR code party scramble scorecard, automatic Double Par stroke limit pace-of-play capper, and 19th-hole PNG scorecard exporter.",
+        "publisher": {
+          "@id": "https://strokelimit.com/#organization"
+        },
+        "featureList": [
+          "Zero-download web app running directly in iPhone Safari and Android Chrome",
+          "Instant first-tee QR code join and cart score sync",
+          "Free live browser GPS rangefinder with satellite view, front/center/back yardages to pin, layup drop, and drive tracker",
+          "Automatic Stroke Limit pace-of-play caps (Double Par, Triple Bogey Max, or Max 8)",
+          "Party Scramble, 2-Man Best Ball, and Individual scoring with Skins, Closest to the Pin, and Longest Drive",
+          "19th-hole shareable PNG scorecard and print-ready PDF export"
+        ],
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Single Outing Pass",
+            "price": "9.99",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock",
+            "url": "https://strokelimit.com/",
+            "description": "One-time $9.99 pass ($2.50 per player in a foursome) unlocking full 9 and 18-hole scoring, skins, closest to pin, longest drive, first-tee QR join, and 19th-hole PNG scorecard export for one outing."
+          },
+          {
+            "@type": "Offer",
+            "name": "Season Pass",
+            "price": "29.00",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock",
+            "url": "https://strokelimit.com/",
+            "priceSpecification": {
+              "@type": "UnitPriceSpecification",
+              "price": "29.00",
+              "priceCurrency": "USD",
+              "billingDuration": 1,
+              "unitCode": "ANN"
+            },
+            "description": "Annual $29.00 per year pass covering unlimited rounds and party scrambles all season, full live GPS rangefinder and drive tracker, unlimited 19th-hole exports, plus 15% off Stroke Limit Pro Shop apparel drops."
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://strokelimit.com/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Does my foursome need to download an app to join on the first tee?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Stroke Limit Golf runs directly in Safari or Chrome with zero app store download. On the first tee, playing partners simply point their phone camera at your outing QR code to load your course, teams, and stroke limit rules instantly."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is the browser GPS golf rangefinder free to use?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. The live browser GPS rangefinder with satellite imagery, estimated front, pin, and back yardages, layup drop points, and drive distance tracking is free to use in your browser with no account required."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does the Stroke Limit Double Par cap keep pace of play moving?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Stroke Limit Golf automatically caps each hole at Double Par (6 on Par 3, 8 on Par 4, 10 on Par 5), Triple Bogey Max (+3), or Max 8 so casual groups and party scrambles pick up cleanly and avoid slow blowup holes."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How much does Stroke Limit Golf cost?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Holes 1 through 3 and the live GPS rangefinder are free to test anytime. Unlock all 18 holes and party side games with a $9.99 one-time Single Outing Pass ($2.50 per player in a foursome) or upgrade to the $29.00 per year Season Pass for unlimited rounds plus 15% off Pro Shop apparel drops."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -181,7 +317,7 @@
         <div class="card-header-row">
           <div>
             <div class="card-kicker" id="board-meta-line">Downriver Golf Course | 18 Holes | Double Par Cap</div>
-            <h1 class="board-title" id="board-outing-title">Saturday Morning Scramble</h1>
+            <h2 class="board-title" id="board-outing-title">Saturday Morning Scramble</h2>
           </div>
           <span class="format-badge" id="board-format-badge">Party Scramble</span>
         </div>
@@ -356,7 +492,7 @@
     <section id="view-shop" class="view" aria-label="Stroke Limit Pro Shop">
       <div class="proshop-hero">
         <div class="proshop-hero-eyebrow">CLUBHOUSE APPAREL &amp; GEAR</div>
-        <h1 class="proshop-hero-title">Stroke Limit Pro Shop: Drop #1 Coming Soon</h1>
+        <h2 class="proshop-hero-title">Stroke Limit Pro Shop: Drop #1 Coming Soon</h2>
         <p class="proshop-hero-copy">Small-batch course gear built for fast pace, clean swings, and 19th-hole recaps. Join the Drop #1 list below for 15% early access savings.</p>
         <div class="proshop-perk-row">
           <span class="proshop-perk-badge" id="proshop-member-perk">Season Pass Perk: 15% Off Every Apparel Drop</span>
