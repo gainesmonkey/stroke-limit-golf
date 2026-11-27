@@ -1098,6 +1098,343 @@ button, input, select {
   color: #DCECE3;
 }
 
+.gps-hole-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: rgba(7, 42, 31, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.gps-course-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gps-course-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.gps-course-badge {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #F2D27B;
+  white-space: nowrap;
+}
+
+.gps-course-badge.is-mapped {
+  background: #1B6B46;
+  color: #FFFFFF;
+  border: 1px solid #79D4A6;
+}
+
+.gps-course-badge.is-tap-mode {
+  background: rgba(200, 155, 43, 0.24);
+  color: #F2D27B;
+  border: 1px solid rgba(242, 210, 123, 0.45);
+}
+
+.gps-hole-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-gps-hole-step {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(242, 210, 123, 0.55);
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.btn-gps-hole-step:active {
+  background: var(--gold);
+  color: #141A17;
+}
+
+.gps-hole-pill-label {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  min-width: 108px;
+  text-align: center;
+}
+
+/* WORLDWIDE COURSE FINDER */
+.course-finder-card {
+  border-color: var(--fairway);
+  background: #FFFFFF;
+}
+
+.course-finder-inline {
+  background: #F4FAF6;
+  border: 1.5px solid #B7DEC8;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.course-finder-inline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.course-finder-inline-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--emerald);
+}
+
+.course-finder-inline-kicker {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--fairway);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.course-search-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.course-search-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 13px;
+  border-radius: 11px;
+  border: 1.5px solid var(--border);
+  background: var(--sand);
+  color: var(--charcoal);
+  font-weight: 600;
+}
+
+.course-search-input:focus {
+  outline: none;
+  border-color: var(--emerald);
+  background: #FFFFFF;
+}
+
+.course-search-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.course-search-status {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--sand);
+  border: 1px solid var(--border);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--emerald);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.course-search-status.is-error {
+  background: var(--crimson-soft);
+  border-color: #E5B4B1;
+  color: var(--crimson);
+}
+
+.course-result-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.course-result-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--sand);
+}
+
+.course-result-pill.is-loaded {
+  border-color: var(--fairway);
+  background: var(--fairway-light);
+}
+
+.course-result-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.course-result-name {
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: var(--charcoal);
+  line-height: 1.25;
+}
+
+.course-result-sub {
+  margin-top: 3px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.course-dist-badge {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--emerald);
+  background: #FFFFFF;
+  border: 1px solid #B7DEC8;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.course-verified-badge {
+  display: inline-block;
+  margin-top: 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--emerald);
+  color: #FFFFFF;
+}
+
+.course-verified-badge.is-tap-mode {
+  background: var(--gold-soft);
+  color: #5C4304;
+  border: 1px solid #E2C678;
+}
+
+.btn-load-course {
+  min-height: 42px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1.5px solid var(--emerald);
+  background: var(--emerald);
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 0.84rem;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-load-course:disabled {
+  opacity: 0.78;
+  cursor: wait;
+}
+
+.btn-load-course.is-loaded {
+  background: var(--fairway);
+  border-color: var(--fairway);
+}
+
+.slg-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #FFFFFF;
+  animation: slgSpin 0.7s linear infinite;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.slg-spinner.is-dark {
+  border-color: rgba(11, 61, 46, 0.22);
+  border-top-color: var(--emerald);
+}
+
+@keyframes slgSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.saved-courses-block {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.saved-courses-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.saved-course-chip {
+  min-height: 40px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1.5px solid #B7DEC8;
+  background: var(--fairway-light);
+  color: var(--emerald);
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.saved-course-chip.active {
+  background: var(--emerald);
+  color: #FFFFFF;
+  border-color: var(--emerald);
+}
+
+.saved-course-chip-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  opacity: 0.86;
+}
+
 .gps-map-wrap {
   border-radius: var(--radius);
   overflow: hidden;
@@ -2271,6 +2608,20 @@ button, input, select {
 
   .gps-map {
     height: 430px;
+  }
+
+  .course-search-row {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .course-search-input {
+    flex: 1;
+  }
+
+  .course-search-actions {
+    display: flex;
+    flex-shrink: 0;
   }
 }
 

@@ -1,9 +1,9 @@
-// Stroke Limit Golf - Offline-First Service Worker (v1.3)
+// Stroke Limit Golf - Offline-First Service Worker (v1.4)
 // Cache-first for static app shell so offline scoring never breaks on Hole 14.
-// Network-first for map tiles and external CDN assets.
+// Network-first for map tiles and external CDN assets; live course API calls pass through cleanly.
 
-const CACHE_NAME = "slg-static-v1.3";
-const TILE_CACHE_NAME = "slg-tiles-v1.3";
+const CACHE_NAME = "slg-static-v1.4";
+const TILE_CACHE_NAME = "slg-tiles-v1.4";
 
 const STATIC_ASSETS = [
   "/",
@@ -14,6 +14,7 @@ const STATIC_ASSETS = [
   "/qr.js",
   "/gps.js",
   "/courses.js",
+  "./course-search.js",
   "/manifest.json",
   "/icon-192.png",
   "/icon-512.png"
@@ -43,11 +44,23 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-function isMapTileRequest(url) {
+function isCourseApiRequest(url) {
   const host = url.hostname.toLowerCase();
   return (
+    host.includes("nominatim.openstreetmap.org") ||
+    host.includes("overpass-api.de") ||
+    host.includes("overpass.kumi.systems") ||
+    host.includes("overpass.private.coffee") ||
+    host.includes("maps.mail.ru")
+  );
+}
+
+function isMapTileRequest(url) {
+  const host = url.hostname.toLowerCase();
+  if (isCourseApiRequest(url)) return false;
+  return (
     host.includes("arcgisonline.com") ||
-    host.includes("openstreetmap.org") ||
+    host.includes("tile.openstreetmap.org") ||
     host.includes("tile.")
   );
 }
@@ -57,6 +70,12 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
+
+  // Live course lookup APIs (Nominatim / Overpass) always go straight to network
+  // (offline courses are cached locally in localStorage under slg_cached_courses_v1)
+  if (isCourseApiRequest(url)) {
+    return;
+  }
 
   // Network-first for map tiles so satellite/map imagery stays fresh when online
   // and falls back gracefully to cached tiles when cell signal drops.

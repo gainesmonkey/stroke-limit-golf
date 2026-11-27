@@ -1,7 +1,8 @@
 // Free HTML5 Geolocation + Leaflet + OpenStreetMap / Esri World Imagery GPS Rangefinder.
-// Zero paid map APIs. Exact Haversine distance math in Yards or Meters.
+// Zero paid map APIs. Exact Haversine distance math in Yards or Meters, plus exact OSM Green Front/Center/Back.
 
 import { getCourseById } from "./courses.js";
+import { computeGreenEdgePoints } from "./course-search.js";
 
 const EARTH_RADIUS_METERS = 6371000;
 const METERS_TO_YARDS = 1.0936133;
@@ -35,6 +36,13 @@ export function unitShortLabel(unit) {
   return unit === "meters" ? "m" : "yds";
 }
 
+function resolveCourseObject(courseOrId) {
+  if (courseOrId && typeof courseOrId === "object" && courseOrId.center) {
+    return courseOrId;
+  }
+  return getCourseById(courseOrId);
+}
+
 export class GolfRangefinder {
   constructor(config) {
     this.mapElId = config.mapElId;
@@ -46,9 +54,14 @@ export class GolfRangefinder {
     this.tileLayers = {};
     this.activeLayerKey = "satellite";
 
+    this.activeCourse = null;
+    this.activeHoleNumber = 1;
+    this.activeHoleMeta = null;
+    this.pinMovedManually = false;
+
     this.watchId = null;
     this.golferPos = null; // { lat, lng, accuracy, source: 'live' | 'demo' }
-    this.pinPos = null;    // { lat, lng }
+    this.pinPos = null;    // { lat, lng } | null
     this.layupPos = null;  // { lat, lng } | null
     this.driveTeePos = null;
     this.driveDistanceMeters = null;
@@ -60,13 +73,14 @@ export class GolfRangefinder {
     this.pinMarker = null;
     this.layupMarker = null;
     this.driveTeeMarker = null;
+    this.greenPolygonLayer = null;
     this.sightLine = null;
     this.driveLine = null;
 
-    this.statusMessage = "Tap Locate Me for live GPS, or tap Demo Tee to test from your desk.";
+    this.statusMessage = "Tap Locate Me for live GPS, or search any course worldwide above.";
   }
 
-  init(courseId) {
+  init(courseOrId, holeNumber = 1) {
     if (this.map) return true;
     const container = document.getElementById(this.mapElId);
     if (!container) return false;
@@ -78,7 +92,7 @@ export class GolfRangefinder {
     }
 
     const L = window.L;
-    const course = getCourseById(courseId);
+    const course = resolveCourseObject(courseOrId);
 
     this.map = L.map(this.mapElId, {
       zoomControl: true,
@@ -104,8 +118,8 @@ export class GolfRangefinder {
 
     this.tileLayers.satellite.addTo(this.map);
 
-    // Initialize course demo pin & tee so user sees an immediate interactive hole sightline
-    this.loadCourse(courseId, true);
+    // Initialize course pin & tee so user sees an immediate interactive hole sightline
+    this.loadCourse(course, holeNumber, true);
 
     this.map.on("click", (e) => {
       const point = { lat: e.latlng.lat, lng: e.latlng.lng };
@@ -137,8 +151,14 @@ export class GolfRangefinder {
 
   fitHoleBounds() {
     if (!this.map || typeof window.L === "undefined") return;
+    const L = window.L;
     if (this.golferPos && this.pinPos) {
-      const L = window.L;
+      const dist = haversineMeters(this.golferPos, this.pinPos);
+      // If golfer is at another city (live GPS far away), zoom cleanly onto the selected course hole
+      if (dist !== null && dist > 3500) {
+        this.map.setView([this.pinPos.lat, this.pinPos.lng], 17);
+        return;
+      }
       const bounds = L.latLngBounds([
         [this.golferPos.lat, this.golferPos.lng],
         [this.pinPos.lat, this.pinPos.lng]
@@ -148,6 +168,10 @@ export class GolfRangefinder {
         paddingBottomRight: [48, 48],
         maxZoom: 17
       });
+    } else if (this.pinPos) {
+      this.map.setView([this.pinPos.lat, this.pinPos.lng], 17);
+    } else if (this.activeCourse?.center) {
+      this.map.setView([this.activeCourse.center.lat, this.activeCourse.center.lng], 16);
     }
   }
 
@@ -178,35 +202,86 @@ export class GolfRangefinder {
     this.emitState();
   }
 
-  loadCourse(courseId, recenter = true) {
-    const course = getCourseById(courseId);
+  loadCourse(courseOrId, holeNumber = 1, recenter = true, keepLiveGps = false) {
+    const course = resolveCourseObject(courseOrId);
+    this.activeCourse = course;
     if (!this.map) return;
 
-    this.stopLiveGps();
+    if (!keepLiveGps) {
+      this.stopLiveGps();
+    }
     this.clearLayup(false);
     this.clearDrive(false);
 
-    // Place a clearly labeled Demo Tee position and Pin so desk testing works immediately
-    this.golferPos = {
-      lat: course.demoTee.lat,
-      lng: course.demoTee.lng,
-      accuracy: null,
-      source: "demo"
-    };
-    this.pinPos = {
-      lat: course.demoPin.lat,
-      lng: course.demoPin.lng
-    };
+    this.setHole(holeNumber, recenter, true);
+  }
+
+  setHole(holeNumber, recenter = true, isFreshCourseLoad = false) {
+    if (!this.activeCourse) return;
+    const totalHoles = Array.isArray(this.activeCourse.holes) ? this.activeCourse.holes.length : 18;
+    const clampedHole = Math.max(1, Math.min(totalHoles, Number(holeNumber) || 1));
+    this.activeHoleNumber = clampedHole;
+    const holeMeta = this.activeCourse.holes?.[clampedHole - 1] || null;
+    this.activeHoleMeta = holeMeta;
+    this.pinMovedManually = false;
+
+    if (!this.map) return;
+
+    const isLive = this.golferPos && this.golferPos.source === "live";
+
+    // Case 1: OSM-mapped hole with verified green GPS coordinates
+    if (holeMeta && holeMeta.greenCenter) {
+      this.pinPos = {
+        lat: holeMeta.greenCenter.lat,
+        lng: holeMeta.greenCenter.lng
+      };
+      if (!isLive) {
+        const teePos = holeMeta.tee || this.activeCourse.demoTee || this.activeCourse.center;
+        this.golferPos = {
+          lat: teePos.lat,
+          lng: teePos.lng,
+          accuracy: null,
+          source: "demo"
+        };
+      }
+      const precisionNote =
+        holeMeta.greenPolygon?.length >= 3 || (holeMeta.greenFront && holeMeta.greenBack)
+          ? "Exact Front/Center/Back green active."
+          : "Mapped green pin active.";
+      this.statusMessage = `Hole ${clampedHole} (Par ${holeMeta.par}) at ${this.activeCourse.name}. ${precisionNote}`;
+    } else if (this.activeCourse.source !== "osm" && this.activeCourse.demoPin) {
+      // Case 2: Built-in Spokane desk-test courses (instant offline demo sightline)
+      if (!isLive || isFreshCourseLoad) {
+        this.golferPos = {
+          lat: this.activeCourse.demoTee.lat,
+          lng: this.activeCourse.demoTee.lng,
+          accuracy: null,
+          source: "demo"
+        };
+      }
+      this.pinPos = {
+        lat: this.activeCourse.demoPin.lat,
+        lng: this.activeCourse.demoPin.lng
+      };
+      this.statusMessage = `Demo Tee loaded at ${this.activeCourse.name}. Drag markers or tap Locate Me for live GPS.`;
+    } else {
+      // Case 3: Satellite Tap-to-Pin mode (unmapped course or unmapped hole, never fabricate coordinates)
+      this.pinPos = null;
+      if (!isLive) {
+        this.golferPos = {
+          lat: this.activeCourse.center.lat,
+          lng: this.activeCourse.center.lng,
+          accuracy: null,
+          source: "demo"
+        };
+      }
+      this.statusMessage = `Satellite ready at ${this.activeCourse.name} (Hole ${clampedHole}): tap any green on the map to drop the pin.`;
+    }
 
     this.renderMarkers();
     if (recenter) {
       this.fitHoleBounds();
-    } else {
-      this.map.setView([course.center.lat, course.center.lng], 16);
-      this.fitHoleBounds();
     }
-
-    this.statusMessage = `Demo Tee loaded at ${course.name}. Drag markers or tap Locate Me for live GPS.`;
     this.emitState();
   }
 
@@ -230,11 +305,12 @@ export class GolfRangefinder {
 
         this.golferPos = { lat, lng, accuracy, source: "live" };
 
-        // On first live lock, if pin is far away (> 2000m), drop a fresh pin 150 yards north so it stays in view
+        // On first live lock, only reposition pin if no mapped course green is nearby
         if (firstLiveLock) {
           const distToPin = this.pinPos ? haversineMeters(this.golferPos, this.pinPos) : Infinity;
-          if (!this.pinPos || distToPin > 2000) {
+          if (!this.pinPos || (distToPin > 2500 && !this.activeHoleMeta?.greenCenter)) {
             this.pinPos = { lat: lat + 0.00125, lng };
+            this.pinMovedManually = true;
           }
           if (this.map) {
             this.fitHoleBounds();
@@ -277,6 +353,7 @@ export class GolfRangefinder {
 
   setPin(point) {
     this.pinPos = point;
+    this.pinMovedManually = true;
     this.statusMessage = "Pin updated. Drag pin or tap fairway for layup yardage.";
     this.renderMarkers();
   }
@@ -367,6 +444,23 @@ export class GolfRangefinder {
     if (!this.map || typeof window.L === "undefined") return;
     const L = window.L;
 
+    // Mapped OSM Green Polygon outline
+    if (this.greenPolygonLayer) {
+      this.map.removeLayer(this.greenPolygonLayer);
+      this.greenPolygonLayer = null;
+    }
+    if (this.activeHoleMeta?.greenPolygon?.length >= 3) {
+      this.greenPolygonLayer = L.polygon(
+        this.activeHoleMeta.greenPolygon.map((p) => [p.lat, p.lng]),
+        {
+          color: "#54B983",
+          fillColor: "#1B6B46",
+          fillOpacity: 0.24,
+          weight: 2
+        }
+      ).addTo(this.map);
+    }
+
     // Golfer / Demo Tee dot
     if (this.golferPos) {
       const golferIcon = L.divIcon({
@@ -434,12 +528,16 @@ export class GolfRangefinder {
         this.pinMarker.on("dragend", (ev) => {
           const ll = ev.target.getLatLng();
           this.pinPos = { lat: ll.lat, lng: ll.lng };
+          this.pinMovedManually = true;
           this.renderMarkers();
           this.emitState();
         });
       } else {
         this.pinMarker.setLatLng([this.pinPos.lat, this.pinPos.lng]);
       }
+    } else if (this.pinMarker) {
+      this.map.removeLayer(this.pinMarker);
+      this.pinMarker = null;
     }
 
     // Optional Layup marker (draggable)
@@ -520,8 +618,36 @@ export class GolfRangefinder {
 
   getMetrics() {
     const centerMeters = this.golferPos && this.pinPos ? haversineMeters(this.golferPos, this.pinPos) : null;
-    const frontMeters = centerMeters !== null ? Math.max(0, centerMeters - 11) : null;
-    const backMeters = centerMeters !== null ? centerMeters + 11 : null;
+    let frontMeters = centerMeters !== null ? Math.max(0, centerMeters - 11) : null;
+    let backMeters = centerMeters !== null ? centerMeters + 11 : null;
+    let exactGreen = false;
+
+    if (centerMeters !== null && !this.pinMovedManually && this.activeHoleMeta) {
+      if (this.activeHoleMeta.greenPolygon?.length >= 3) {
+        const dynamicEdges = computeGreenEdgePoints(
+          this.activeHoleMeta.greenPolygon,
+          this.golferPos,
+          this.pinPos
+        );
+        if (dynamicEdges.front && dynamicEdges.back) {
+          const fDist = haversineMeters(this.golferPos, dynamicEdges.front);
+          const bDist = haversineMeters(this.golferPos, dynamicEdges.back);
+          if (fDist !== null && bDist !== null) {
+            frontMeters = Math.min(fDist, bDist);
+            backMeters = Math.max(fDist, bDist);
+            exactGreen = true;
+          }
+        }
+      } else if (this.activeHoleMeta.greenFront && this.activeHoleMeta.greenBack) {
+        const fDist = haversineMeters(this.golferPos, this.activeHoleMeta.greenFront);
+        const bDist = haversineMeters(this.golferPos, this.activeHoleMeta.greenBack);
+        if (fDist !== null && bDist !== null) {
+          frontMeters = Math.min(fDist, bDist);
+          backMeters = Math.max(fDist, bDist);
+          exactGreen = true;
+        }
+      }
+    }
 
     const toLayupMeters = this.golferPos && this.layupPos ? haversineMeters(this.golferPos, this.layupPos) : null;
     const layupToPinMeters = this.layupPos && this.pinPos ? haversineMeters(this.layupPos, this.pinPos) : null;
@@ -533,6 +659,10 @@ export class GolfRangefinder {
       tapMode: this.tapMode,
       source: this.golferPos ? this.golferPos.source : "none",
       accuracyMeters: this.golferPos ? this.golferPos.accuracy : null,
+      exactGreen,
+      activeHole: this.activeHoleNumber,
+      courseName: this.activeCourse?.name || "",
+      osmMappedHoles: this.activeCourse?.osmMappedHoles || 0,
       center: formatDistance(centerMeters, this.unit),
       front: formatDistance(frontMeters, this.unit),
       back: formatDistance(backMeters, this.unit),

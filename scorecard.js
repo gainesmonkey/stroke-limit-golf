@@ -44,6 +44,7 @@ export function createDefaultOuting() {
     outingName: "Saturday Morning Scramble",
     courseId: course.id,
     customCourseName: "",
+    customCourse: null,
     holesCount: 18,
     format: "scramble",
     capRule: "double_par",
@@ -268,11 +269,35 @@ function fromBase64Url(b64) {
   return new TextDecoder().decode(bytes);
 }
 
+export function resolveOutingCourseName(outing) {
+  if (outing?.customCourse?.name) {
+    return outing.customCourse.name;
+  }
+  if (outing?.courseId === "custom" && outing?.customCourseName) {
+    return outing.customCourseName;
+  }
+  const course = getCourseById(outing?.courseId);
+  if (outing?.courseId && course.id !== outing.courseId && outing?.customCourseName) {
+    return outing.customCourseName;
+  }
+  return course.name;
+}
+
 export function encodeOutingSharePayload(outing, includeScores = false) {
+  const isWorldwide = Boolean(outing.customCourse && outing.customCourse.id === outing.courseId);
   const compact = {
     v: 1,
     n: outing.outingName.slice(0, 32),
-    c: outing.courseId,
+    c: isWorldwide ? "custom" : outing.courseId,
+    cn: isWorldwide
+      ? outing.customCourse.name.slice(0, 36)
+      : outing.courseId === "custom" && outing.customCourseName
+        ? outing.customCourseName.slice(0, 36)
+        : "",
+    ps:
+      Array.isArray(outing.pars) && outing.pars.length === 18
+        ? outing.pars.map((p) => String(Math.max(3, Math.min(6, Number(p) || 4)))).join("")
+        : "",
     h: outing.holesCount,
     f: outing.format,
     cap: outing.capRule,
@@ -299,6 +324,8 @@ export function encodeOutingSharePayload(outing, includeScores = false) {
       return row;
     })
   };
+  if (!compact.cn) delete compact.cn;
+  if (!compact.ps) delete compact.ps;
   return toBase64Url(JSON.stringify(compact));
 }
 
@@ -311,12 +338,18 @@ export function decodeOutingSharePayload(encoded) {
   const course = getCourseById(parsed.c || "downriver");
   base.outingName = String(parsed.n || base.outingName).slice(0, 48);
   base.courseId = course.id;
+  base.customCourseName = parsed.cn ? String(parsed.cn).slice(0, 48) : "";
+  base.customCourse = null;
   base.holesCount = parsed.h === 9 ? 9 : 18;
   base.format = FORMAT_LABELS[parsed.f] ? parsed.f : "scramble";
   base.capRule = CAP_RULES[parsed.cap] ? parsed.cap : "double_par";
   base.startingHole = Math.max(1, Math.min(base.holesCount, Number(parsed.sh) || 1));
   base.activeHole = base.startingHole;
-  base.pars = course.holes.map((h) => h.par);
+  if (typeof parsed.ps === "string" && parsed.ps.length === 18 && /^[3-6]{18}$/.test(parsed.ps)) {
+    base.pars = parsed.ps.split("").map((ch) => Number(ch));
+  } else {
+    base.pars = course.holes.map((h) => h.par);
+  }
 
   if (Array.isArray(parsed.sg)) {
     base.sideGames = {
@@ -360,10 +393,7 @@ export function decodeOutingSharePayload(encoded) {
 }
 
 export function buildTextSummary(outing) {
-  const course = getCourseById(outing.courseId);
-  const courseLabel = outing.courseId === "custom" && outing.customCourseName
-    ? outing.customCourseName
-    : course.name;
+  const courseLabel = resolveOutingCourseName(outing);
   const { rows } = computeLeaderboard(outing);
   const capLabel = CAP_RULES[outing.capRule]?.shortLabel || "Double Par";
   const formatLabel = FORMAT_LABELS[outing.format] || "Party Scramble";
@@ -389,10 +419,7 @@ export function buildTextSummary(outing) {
 
 // Generates a crisp 1080px screenshot-ready 19th-Hole Final Scorecard PNG via Canvas
 export function exportScorecardPng(outing) {
-  const course = getCourseById(outing.courseId);
-  const courseLabel = outing.courseId === "custom" && outing.customCourseName
-    ? outing.customCourseName
-    : course.name;
+  const courseLabel = resolveOutingCourseName(outing);
   const { rows } = computeLeaderboard(outing);
   const capLabel = CAP_RULES[outing.capRule]?.shortLabel || "Double Par";
   const formatLabel = FORMAT_LABELS[outing.format] || "Party Scramble";

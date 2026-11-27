@@ -387,19 +387,31 @@
           </div>
         </div>
 
+        <div class="gps-hole-bar">
+          <div class="gps-course-meta">
+            <strong class="gps-course-title" id="gps-active-course-name">Downriver Golf Course</strong>
+            <span class="gps-course-badge" id="gps-active-course-badge">Spokane Preset</span>
+          </div>
+          <div class="gps-hole-stepper" role="group" aria-label="Switch GPS hole">
+            <button type="button" class="btn-gps-hole-step" id="btn-gps-prev-hole" aria-label="Previous hole">&larr;</button>
+            <span class="gps-hole-pill-label" id="gps-hole-label">Hole 1 | Par 4</span>
+            <button type="button" class="btn-gps-hole-step" id="btn-gps-next-hole" aria-label="Next hole">&rarr;</button>
+          </div>
+        </div>
+
         <div class="yardage-readout-grid">
           <div class="yard-box yard-sub">
-            <span class="yard-label">EST. FRONT</span>
+            <span class="yard-label" id="gps-front-label">EST. FRONT</span>
             <strong class="yard-num" id="gps-front">--</strong>
             <span class="yard-unit" data-unit-label>yds</span>
           </div>
           <div class="yard-box yard-main">
-            <span class="yard-label">TO PIN</span>
+            <span class="yard-label" id="gps-center-label">TO PIN</span>
             <strong class="yard-num" id="gps-center">--</strong>
             <span class="yard-unit" data-unit-label>yds</span>
           </div>
           <div class="yard-box yard-sub">
-            <span class="yard-label">EST. BACK</span>
+            <span class="yard-label" id="gps-back-label">EST. BACK</span>
             <strong class="yard-num" id="gps-back">--</strong>
             <span class="yard-unit" data-unit-label>yds</span>
           </div>
@@ -423,8 +435,40 @@
         </div>
 
         <p class="gps-status-line" id="gps-status-line">
-          Tap Locate Me for live GPS, or pick a Spokane course below to test from your desk.
+          Tap Locate Me for live GPS, or search any golf course worldwide below.
         </p>
+      </div>
+
+      <div class="card course-finder-card" id="gps-course-finder-card">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker">FREE OPENSTREETMAP ENGINE</div>
+            <h2 class="card-title">Worldwide Course Finder</h2>
+          </div>
+          <span class="badge-emerald">Offline Cached</span>
+        </div>
+
+        <div class="course-search-row">
+          <input
+            type="search"
+            id="gps-course-search-input"
+            class="course-search-input"
+            placeholder="Search any course (e.g. Pebble Beach, Coeur d'Alene)"
+            autocomplete="off"
+          />
+          <div class="course-search-actions">
+            <button type="button" class="btn btn-primary" id="btn-gps-course-search">Search</button>
+            <button type="button" class="btn btn-outline" id="btn-gps-course-nearby">Nearby Courses</button>
+          </div>
+        </div>
+
+        <div id="gps-course-search-status" class="course-search-status hidden" role="status" aria-live="polite"></div>
+        <div id="gps-course-search-results" class="course-result-list hidden"></div>
+
+        <div id="gps-saved-courses-wrap" class="saved-courses-block hidden">
+          <div class="saved-courses-label">Saved Courses (Offline Ready)</div>
+          <div id="gps-saved-courses-chips" class="course-chip-row"></div>
+        </div>
       </div>
 
       <div class="gps-map-wrap">
@@ -441,7 +485,7 @@
       <div class="card gps-course-jump">
         <div class="card-header-row">
           <h2 class="card-title">Quick-Jump Spokane Courses (Demo &amp; Live)</h2>
-          <span class="card-kicker">Free OpenStreetMap + Satellite</span>
+          <span class="card-kicker">Instant Offline Presets</span>
         </div>
         <div class="course-chip-row" id="gps-course-chips"></div>
       </div>
@@ -558,6 +602,32 @@
             <span>Custom Course Name</span>
             <input type="text" id="input-custom-course" maxlength="48" placeholder="Enter your local course" />
           </label>
+
+          <div class="course-finder-inline" id="outing-course-finder">
+            <div class="course-finder-inline-head">
+              <span class="course-finder-inline-title">Worldwide Course Finder</span>
+              <span class="course-finder-inline-kicker">Auto-loads Pars &amp; Green GPS</span>
+            </div>
+            <div class="course-search-row">
+              <input
+                type="search"
+                id="outing-course-search-input"
+                class="course-search-input"
+                placeholder="Search any course (e.g. Pebble Beach, Coeur d'Alene)"
+                autocomplete="off"
+              />
+              <div class="course-search-actions">
+                <button type="button" class="btn btn-primary" id="btn-outing-course-search">Search</button>
+                <button type="button" class="btn btn-outline" id="btn-outing-course-nearby">Nearby Courses</button>
+              </div>
+            </div>
+            <div id="outing-course-search-status" class="course-search-status hidden" role="status" aria-live="polite"></div>
+            <div id="outing-course-search-results" class="course-result-list hidden"></div>
+            <div id="outing-saved-courses-wrap" class="saved-courses-block hidden">
+              <div class="saved-courses-label">Saved Courses (Offline Ready)</div>
+              <div id="outing-saved-courses-chips" class="course-chip-row"></div>
+            </div>
+          </div>
 
           <div class="field-row-2">
             <label class="field">

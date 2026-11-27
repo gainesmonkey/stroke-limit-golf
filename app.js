@@ -5,6 +5,13 @@ import { COURSES, getCourseById } from "./courses.js";
 import { renderQrSvg } from "./qr.js";
 import { GolfRangefinder } from "./gps.js";
 import {
+  searchCoursesByName,
+  findNearbyCourses,
+  loadCourseLayout,
+  getCachedCourses,
+  getCachedCourseById
+} from "./course-search.js";
+import {
   FREE_HOLE_LIMIT,
   FORMAT_LABELS,
   CAP_RULES,
@@ -13,6 +20,7 @@ import {
   evaluateHoleScore,
   formatToPar,
   computeLeaderboard,
+  resolveOutingCourseName,
   encodeOutingSharePayload,
   decodeOutingSharePayload,
   buildTextSummary,
@@ -43,6 +51,22 @@ let rangefinder = null;
 let toastTimer = null;
 let activeView = "home";
 let deferredInstallPrompt = null;
+const courseFinderState = {
+  gps: { results: [], loadingId: null },
+  outing: { results: [], loadingId: null }
+};
+
+function getActiveCourse() {
+  if (state.customCourse && state.customCourse.id === state.courseId) {
+    return state.customCourse;
+  }
+  const cached = getCachedCourseById(state.courseId);
+  if (cached) {
+    state.customCourse = cached;
+    return cached;
+  }
+  return getCourseById(state.courseId);
+}
 
 function hasRecordedScores(currentState) {
   if (!currentState || !Array.isArray(currentState.teams)) return false;
@@ -72,8 +96,12 @@ function loadState() {
       }
     };
 
+    if (!merged.customCourse && merged.courseId && String(merged.courseId).startsWith("osm-")) {
+      merged.customCourse = getCachedCourseById(merged.courseId);
+    }
     if (!Array.isArray(merged.pars) || merged.pars.length !== 18) {
-      merged.pars = getCourseById(merged.courseId).holes.map((h) => h.par);
+      const activeCourse = merged.customCourse || getCourseById(merged.courseId);
+      merged.pars = activeCourse.holes.map((h) => h.par);
     }
     if (!Array.isArray(merged.teams) || merged.teams.length === 0) {
       merged.teams = fallback.teams;
@@ -280,7 +308,7 @@ function renderScoreView() {
   const hole = Math.max(1, Math.min(state.holesCount, state.activeHole));
   state.activeHole = hole;
 
-  const course = getCourseById(state.courseId);
+  const course = getActiveCourse();
   const holeMeta = course.holes[hole - 1] || { par: 4, yards: 380 };
   const par = state.pars[hole - 1] || holeMeta.par;
   const capMax = getHoleCap(par, state.capRule);
@@ -496,8 +524,19 @@ function setQuickPar(teamId) {
   renderScoreView();
 }
 
-// VIEW 2: GPS RANGEFINDER
+// VIEW 2: GPS RANGEFINDER & WORLDWIDE COURSE FINDER
+function setActiveHole(nextHole, syncGps = true) {
+  const clamped = Math.max(1, Math.min(state.holesCount, Number(nextHole) || 1));
+  state.activeHole = clamped;
+  saveState();
+  renderScoreView();
+  if (syncGps && rangefinder) {
+    rangefinder.setHole(clamped, true);
+  }
+}
+
 function ensureRangefinder() {
+  const activeCourse = getActiveCourse();
   if (!rangefinder) {
     rangefinder = new GolfRangefinder({
       mapElId: "gps-map",
@@ -510,14 +549,20 @@ function ensureRangefinder() {
         }
       }
     });
-    rangefinder.init(state.courseId);
+    rangefinder.init(activeCourse, state.activeHole);
+  } else if (rangefinder.activeCourse?.id !== activeCourse.id) {
+    rangefinder.loadCourse(activeCourse, state.activeHole, true);
+  } else if (rangefinder.activeHoleNumber !== state.activeHole) {
+    rangefinder.setHole(state.activeHole, true);
   }
   renderGpsCourseChips();
+  renderSavedCourseChips();
   renderGpsHud(rangefinder.getMetrics());
 }
 
 function renderGpsCourseChips() {
   const wrap = document.getElementById("gps-course-chips");
+  if (!wrap) return;
   wrap.innerHTML = COURSES.filter((c) => c.id !== "custom")
     .map(
       (c) => `
@@ -529,6 +574,251 @@ function renderGpsCourseChips() {
     .join("");
 }
 
+function renderSavedCourseChips() {
+  const cached = getCachedCourses();
+  ["gps", "outing"].forEach((scope) => {
+    const wrap = document.getElementById(`${scope}-saved-courses-wrap`);
+    const container = document.getElementById(`${scope}-saved-courses-chips`);
+    if (!wrap || !container) return;
+    if (cached.length === 0) {
+      wrap.classList.add("hidden");
+      container.innerHTML = "";
+      return;
+    }
+    wrap.classList.remove("hidden");
+    container.innerHTML = cached
+      .map((c) => {
+        const tag = c.osmMappedHoles > 0 ? `${c.osmMappedHoles}G` : "Sat";
+        return `
+          <button type="button" class="saved-course-chip ${state.courseId === c.id ? "active" : ""}" data-saved-course="${escapeHtml(c.id)}">
+            <span>${escapeHtml(c.name)}</span>
+            <span class="saved-course-chip-tag">(${tag})</span>
+          </button>
+        `;
+      })
+      .join("");
+  });
+}
+
+function setCourseSearchStatus(scope, message, options = { loading: false, isError: false }) {
+  const el = document.getElementById(`${scope}-course-search-status`);
+  if (!el) return;
+  if (!message) {
+    el.classList.add("hidden");
+    el.classList.remove("is-error");
+    el.innerHTML = "";
+    return;
+  }
+  el.classList.remove("hidden");
+  el.classList.toggle("is-error", Boolean(options.isError));
+  const spinner = options.loading ? `<span class="slg-spinner is-dark" aria-hidden="true"></span>` : "";
+  el.innerHTML = `${spinner}<span>${escapeHtml(message)}</span>`;
+}
+
+function renderCourseSearchResults(scope) {
+  const container = document.getElementById(`${scope}-course-search-results`);
+  if (!container) return;
+  const { results, loadingId } = courseFinderState[scope];
+
+  if (!Array.isArray(results) || results.length === 0) {
+    container.classList.add("hidden");
+    container.innerHTML = "";
+    return;
+  }
+
+  container.classList.remove("hidden");
+  container.innerHTML = results
+    .map((c, idx) => {
+      const cached = getCachedCourseById(c.id);
+      const isActive = state.courseId === c.id;
+      const isLoading = loadingId === c.id;
+      const distHtml =
+        typeof c.distanceMiles === "number"
+          ? `<span class="course-dist-badge">${c.distanceMiles.toFixed(1)} mi</span>`
+          : "";
+
+      let badgeHtml = "";
+      if (cached) {
+        if (cached.osmMappedHoles > 0) {
+          badgeHtml = `<div class="course-verified-badge">${cached.osmMappedHoles} Greens Mapped</div>`;
+        } else {
+          badgeHtml = `<div class="course-verified-badge is-tap-mode">Satellite Tap-to-Pin Mode</div>`;
+        }
+      }
+
+      const btnLabel = isLoading
+        ? `<span class="slg-spinner" aria-hidden="true"></span><span>Loading...</span>`
+        : isActive
+          ? "Loaded"
+          : "Load Course";
+
+      return `
+        <div class="course-result-pill ${isActive ? "is-loaded" : ""}">
+          <div class="course-result-meta">
+            <div class="course-result-name">${escapeHtml(c.name)}</div>
+            <div class="course-result-sub">
+              <span>${escapeHtml(c.locationLabel || c.city || "Worldwide Course")}</span>
+              ${distHtml}
+            </div>
+            ${badgeHtml}
+          </div>
+          <button
+            type="button"
+            class="btn-load-course ${isActive ? "is-loaded" : ""}"
+            data-load-course-scope="${scope}"
+            data-load-course-idx="${idx}"
+            ${isLoading ? "disabled" : ""}
+          >
+            ${btnLabel}
+          </button>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function applyLoadedCourse(loadedCourse, options = { notify: true }) {
+  state.courseId = loadedCourse.id;
+  state.customCourse = loadedCourse;
+  state.customCourseName = loadedCourse.name;
+  state.pars = loadedCourse.holes.map((h) => h.par);
+  state.activeHole = 1;
+  saveState();
+
+  if (rangefinder) {
+    rangefinder.loadCourse(loadedCourse, 1, true);
+  }
+  renderSavedCourseChips();
+  renderGpsCourseChips();
+  renderCourseSearchResults("gps");
+  renderCourseSearchResults("outing");
+  renderScoreView();
+  if (activeView === "outing") {
+    renderOutingView();
+  } else if (activeView === "board") {
+    renderBoardView();
+  } else if (activeView === "gps" && rangefinder) {
+    renderGpsHud(rangefinder.getMetrics());
+  }
+
+  if (options.notify) {
+    showToast(`Loaded ${loadedCourse.name}. ${loadedCourse.mapStatusLabel}.`);
+  }
+}
+
+async function handleCourseSearch(scope) {
+  const input = document.getElementById(`${scope}-course-search-input`);
+  const query = (input?.value || "").trim();
+  if (query.length < 2) {
+    setCourseSearchStatus(scope, "Enter a course name or city (e.g. Pebble Beach or Coeur d'Alene).", {
+      isError: true
+    });
+    return;
+  }
+
+  setCourseSearchStatus(scope, `Searching OpenStreetMap for "${query}"...`, { loading: true });
+  try {
+    const results = await searchCoursesByName(query);
+    courseFinderState[scope].results = results;
+    renderCourseSearchResults(scope);
+    if (results.length === 0) {
+      setCourseSearchStatus(
+        scope,
+        `No golf courses found for "${query}". Try adding a city or state name.`,
+        { isError: true }
+      );
+    } else {
+      setCourseSearchStatus(
+        scope,
+        `Found ${results.length} course${results.length === 1 ? "" : "s"}. Tap Load Course to map holes and greens.`
+      );
+    }
+  } catch (err) {
+    setCourseSearchStatus(
+      scope,
+      err?.message || "Could not reach OpenStreetMap search. Check your connection or pick a saved course.",
+      { isError: true }
+    );
+  }
+}
+
+function handleNearbyCourseSearch(scope) {
+  if (!navigator.geolocation) {
+    setCourseSearchStatus(scope, "Browser geolocation is not supported on this device.", { isError: true });
+    return;
+  }
+
+  setCourseSearchStatus(scope, "Getting live GPS to find courses within 15 miles...", { loading: true });
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      setCourseSearchStatus(scope, "Scanning OpenStreetMap for nearby golf courses...", { loading: true });
+      try {
+        const results = await findNearbyCourses(lat, lon, 25000);
+        courseFinderState[scope].results = results;
+        renderCourseSearchResults(scope);
+        if (results.length === 0) {
+          setCourseSearchStatus(
+            scope,
+            "No OpenStreetMap golf courses found within 15 miles. Try searching by course name.",
+            { isError: true }
+          );
+        } else {
+          setCourseSearchStatus(
+            scope,
+            `Found ${results.length} nearby course${results.length === 1 ? "" : "s"} sorted by distance.`
+          );
+        }
+      } catch (err) {
+        setCourseSearchStatus(
+          scope,
+          err?.message || "Could not load nearby courses right now. Try searching by name.",
+          { isError: true }
+        );
+      }
+    },
+    (err) => {
+      const msg =
+        err.code === 1
+          ? "Location permission denied. Allow location in Safari/Chrome or search by course name."
+          : "Could not lock GPS signal right now. Try searching by course name instead.";
+      setCourseSearchStatus(scope, msg, { isError: true });
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+  );
+}
+
+async function handleLoadSearchedCourse(scope, idx) {
+  const candidate = courseFinderState[scope].results[idx];
+  if (!candidate) return;
+
+  courseFinderState[scope].loadingId = candidate.id;
+  renderCourseSearchResults(scope);
+  setCourseSearchStatus(scope, `Loading holes, pars, and green GPS for ${candidate.name}...`, {
+    loading: true
+  });
+
+  try {
+    const loaded = await loadCourseLayout(candidate, { useCacheFirst: true });
+    courseFinderState[scope].loadingId = null;
+    applyLoadedCourse(loaded, { notify: true });
+    setCourseSearchStatus(scope, `${loaded.name}: ${loaded.mapStatusLabel}.`);
+  } catch (err) {
+    courseFinderState[scope].loadingId = null;
+    renderCourseSearchResults(scope);
+    setCourseSearchStatus(scope, err?.message || "Could not load course layout. Please try again.", {
+      isError: true
+    });
+  }
+}
+
+function handleSelectSavedCourse(courseId) {
+  const cached = getCachedCourseById(courseId);
+  if (!cached) return;
+  applyLoadedCourse(cached, { notify: true });
+}
+
 function renderGpsHud(metrics) {
   const sourcePill = document.getElementById("gps-source-pill");
   if (metrics.source === "live") {
@@ -538,6 +828,39 @@ function renderGpsHud(metrics) {
     sourcePill.textContent = "DEMO TEE (DESK TEST)";
     sourcePill.classList.remove("is-live");
   }
+
+  const course = getActiveCourse();
+  const courseNameEl = document.getElementById("gps-active-course-name");
+  const courseBadgeEl = document.getElementById("gps-active-course-badge");
+  const holeLabelEl = document.getElementById("gps-hole-label");
+  if (courseNameEl) courseNameEl.textContent = course.name;
+  if (courseBadgeEl) {
+    courseBadgeEl.classList.remove("is-mapped", "is-tap-mode");
+    if (course.source === "osm") {
+      if (course.osmMappedHoles > 0) {
+        courseBadgeEl.textContent = `${course.osmMappedHoles} Greens Mapped`;
+        courseBadgeEl.classList.add("is-mapped");
+      } else {
+        courseBadgeEl.textContent = "Satellite Tap-to-Pin Mode";
+        courseBadgeEl.classList.add("is-tap-mode");
+      }
+    } else if (course.id === "custom") {
+      courseBadgeEl.textContent = "Custom Course";
+    } else {
+      courseBadgeEl.textContent = "Spokane Preset";
+    }
+  }
+  if (holeLabelEl) {
+    const par = state.pars[state.activeHole - 1] || 4;
+    holeLabelEl.textContent = `Hole ${state.activeHole} | Par ${par}`;
+  }
+
+  const frontLabel = document.getElementById("gps-front-label");
+  const centerLabel = document.getElementById("gps-center-label");
+  const backLabel = document.getElementById("gps-back-label");
+  if (frontLabel) frontLabel.textContent = metrics.exactGreen ? "FRONT" : "EST. FRONT";
+  if (centerLabel) centerLabel.textContent = metrics.exactGreen ? "CENTER" : "TO PIN";
+  if (backLabel) backLabel.textContent = metrics.exactGreen ? "BACK" : "EST. BACK";
 
   document.getElementById("gps-front").textContent = metrics.front;
   document.getElementById("gps-center").textContent = metrics.center;
@@ -576,10 +899,7 @@ function renderGpsHud(metrics) {
 // VIEW 3: LEADERBOARD & 19TH HOLE
 function renderBoardView() {
   renderTopBar();
-  const course = getCourseById(state.courseId);
-  const courseLabel = state.courseId === "custom" && state.customCourseName
-    ? state.customCourseName
-    : course.name;
+  const courseLabel = resolveOutingCourseName(state);
   const capLabel = CAP_RULES[state.capRule]?.shortLabel || "Double Par";
 
   document.getElementById("board-outing-title").textContent = state.outingName;
@@ -720,14 +1040,33 @@ function renderOutingView() {
   document.getElementById("input-outing-name").value = state.outingName;
 
   const courseSelect = document.getElementById("select-course");
-  courseSelect.innerHTML = COURSES.map(
+  const presetOptions = COURSES.filter((c) => c.id !== "custom").map(
     (c) => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.city)})</option>`
-  ).join("");
+  );
+  const cachedCourses = getCachedCourses();
+  const dynamicCourses = [...cachedCourses];
+  if (
+    state.customCourse &&
+    state.customCourse.id &&
+    !dynamicCourses.some((c) => c.id === state.customCourse.id)
+  ) {
+    dynamicCourses.unshift(state.customCourse);
+  }
+  const dynamicOptions = dynamicCourses.map((c) => {
+    const tag = c.osmMappedHoles > 0 ? `${c.osmMappedHoles} Greens Mapped` : "Satellite Mode";
+    return `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${tag})</option>`;
+  });
+  const customPreset = COURSES.find((c) => c.id === "custom");
+  const customOption = customPreset
+    ? `<option value="${customPreset.id}">${escapeHtml(customPreset.name)} (${escapeHtml(customPreset.city)})</option>`
+    : "";
+  courseSelect.innerHTML = [...presetOptions, ...dynamicOptions, customOption].join("");
   courseSelect.value = state.courseId;
 
   const customWrap = document.getElementById("custom-course-name-wrap");
   customWrap.classList.toggle("hidden", state.courseId !== "custom");
   document.getElementById("input-custom-course").value = state.customCourseName || "";
+  renderSavedCourseChips();
 
   document.getElementById("select-holes-count").value = String(state.holesCount);
 
@@ -1092,32 +1431,26 @@ function bindEvents() {
   document.getElementById("btn-home-proshop-teaser").addEventListener("click", () => switchView("shop"));
   document.getElementById("btn-home-voucher-teaser").addEventListener("click", jumpToGiftVoucher);
 
-  // Hole navigation
+  // Hole navigation (auto-advances GPS green pin when switching active holes)
   document.getElementById("btn-prev-hole").addEventListener("click", () => {
-    state.activeHole = state.activeHole > 1 ? state.activeHole - 1 : state.holesCount;
-    saveState();
-    renderScoreView();
+    const next = state.activeHole > 1 ? state.activeHole - 1 : state.holesCount;
+    setActiveHole(next, true);
   });
   document.getElementById("btn-next-hole").addEventListener("click", () => {
-    state.activeHole = state.activeHole < state.holesCount ? state.activeHole + 1 : 1;
-    saveState();
-    renderScoreView();
+    const next = state.activeHole < state.holesCount ? state.activeHole + 1 : 1;
+    setActiveHole(next, true);
   });
 
   document.getElementById("hole-selector-strip").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-select-hole]");
     if (!btn) return;
-    state.activeHole = Number(btn.dataset.selectHole);
-    saveState();
-    renderScoreView();
+    setActiveHole(Number(btn.dataset.selectHole), true);
   });
 
   // Lock card actions
   document.getElementById("btn-unlock-from-hole").addEventListener("click", openPassModal);
   document.getElementById("btn-back-to-hole-1").addEventListener("click", () => {
-    state.activeHole = 1;
-    saveState();
-    renderScoreView();
+    setActiveHole(1, true);
   });
 
   // Scorecard score clicks (event delegation)
@@ -1166,6 +1499,7 @@ function bindEvents() {
       saveState();
       closeParModal();
       renderScoreView();
+      if (rangefinder) renderGpsHud(rangefinder.getMetrics());
       showToast(`Hole ${state.activeHole} set to Par ${newPar}.`);
     });
   });
@@ -1187,6 +1521,19 @@ function bindEvents() {
     });
   });
 
+  // GPS hole stepper (synced with Scorecard active hole & OSM green pin)
+  document.getElementById("btn-gps-prev-hole").addEventListener("click", () => {
+    ensureRangefinder();
+    const next = state.activeHole > 1 ? state.activeHole - 1 : state.holesCount;
+    setActiveHole(next, true);
+  });
+
+  document.getElementById("btn-gps-next-hole").addEventListener("click", () => {
+    ensureRangefinder();
+    const next = state.activeHole < state.holesCount ? state.activeHole + 1 : 1;
+    setActiveHole(next, true);
+  });
+
   document.getElementById("btn-locate-me").addEventListener("click", () => {
     ensureRangefinder();
     rangefinder.startLiveGps();
@@ -1194,7 +1541,46 @@ function bindEvents() {
 
   document.getElementById("btn-demo-tee").addEventListener("click", () => {
     ensureRangefinder();
-    rangefinder.loadCourse(state.courseId, true);
+    rangefinder.loadCourse(getActiveCourse(), state.activeHole, true);
+  });
+
+  // Worldwide Course Finder controls (both GPS tab and Outing tab)
+  ["gps", "outing"].forEach((scope) => {
+    const searchBtn = document.getElementById(`btn-${scope}-course-search`);
+    const nearbyBtn = document.getElementById(`btn-${scope}-course-nearby`);
+    const input = document.getElementById(`${scope}-course-search-input`);
+    const resultsEl = document.getElementById(`${scope}-course-search-results`);
+    const savedEl = document.getElementById(`${scope}-saved-courses-chips`);
+
+    if (searchBtn) {
+      searchBtn.addEventListener("click", () => handleCourseSearch(scope));
+    }
+    if (nearbyBtn) {
+      nearbyBtn.addEventListener("click", () => handleNearbyCourseSearch(scope));
+    }
+    if (input) {
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleCourseSearch(scope);
+        }
+      });
+    }
+    if (resultsEl) {
+      resultsEl.addEventListener("click", (e) => {
+        const loadBtn = e.target.closest("[data-load-course-idx]");
+        if (!loadBtn) return;
+        const idx = Number(loadBtn.dataset.loadCourseIdx);
+        handleLoadSearchedCourse(scope, idx);
+      });
+    }
+    if (savedEl) {
+      savedEl.addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-saved-course]");
+        if (!chip) return;
+        handleSelectSavedCourse(chip.dataset.savedCourse);
+      });
+    }
   });
 
   document.getElementById("btn-layup-mode").addEventListener("click", () => {
@@ -1240,12 +1626,15 @@ function bindEvents() {
     if (!chip) return;
     const courseId = chip.dataset.gpsCourse;
     state.courseId = courseId;
+    state.customCourse = null;
+    state.customCourseName = "";
     const course = getCourseById(courseId);
     state.pars = course.holes.map((h) => h.par);
     saveState();
     ensureRangefinder();
-    rangefinder.loadCourse(courseId, true);
+    rangefinder.loadCourse(course, state.activeHole, true);
     renderGpsCourseChips();
+    renderSavedCourseChips();
     showToast(`Loaded ${course.name} Demo Tee.`);
   });
 
@@ -1326,17 +1715,32 @@ function bindEvents() {
   });
 
   document.getElementById("select-course").addEventListener("change", (e) => {
-    state.courseId = e.target.value;
+    const nextCourseId = e.target.value;
+    const cached = getCachedCourseById(nextCourseId);
+    if (cached) {
+      applyLoadedCourse(cached, { notify: true });
+      return;
+    }
+    if (state.customCourse && state.customCourse.id === nextCourseId) {
+      applyLoadedCourse(state.customCourse, { notify: true });
+      return;
+    }
+    state.courseId = nextCourseId;
+    state.customCourse = null;
+    if (nextCourseId !== "custom") {
+      state.customCourseName = "";
+    }
     const course = getCourseById(state.courseId);
     state.pars = course.holes.map((h) => h.par);
     saveState();
-    if (rangefinder) rangefinder.loadCourse(state.courseId, true);
+    if (rangefinder) rangefinder.loadCourse(course, state.activeHole, true);
     renderOutingView();
   });
 
   document.getElementById("input-custom-course").addEventListener("input", (e) => {
     state.customCourseName = e.target.value.trim();
     saveState();
+    renderQrCode();
   });
 
   document.getElementById("select-holes-count").addEventListener("change", (e) => {
@@ -1344,6 +1748,7 @@ function bindEvents() {
     if (state.activeHole > state.holesCount) state.activeHole = 1;
     if (state.startingHole > state.holesCount) state.startingHole = 1;
     saveState();
+    if (rangefinder) rangefinder.setHole(state.activeHole, true);
     renderOutingView();
   });
 
@@ -1351,6 +1756,7 @@ function bindEvents() {
     state.startingHole = Number(e.target.value) || 1;
     state.activeHole = state.startingHole;
     saveState();
+    if (rangefinder) rangefinder.setHole(state.activeHole, true);
     renderQrCode();
   });
 
@@ -1459,6 +1865,7 @@ function bindEvents() {
     state.passUnlocked = keepPass;
     state.passTier = keepTier;
     saveState();
+    if (rangefinder) rangefinder.loadCourse(getActiveCourse(), state.activeHole, true);
     renderOutingView();
     showToast("Outing reset to fresh defaults.");
   });
