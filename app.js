@@ -2,7 +2,7 @@
 // Zero-download party scramble scorecard, stroke limit capper, first-tee QR share, and free GPS rangefinder.
 
 import { COURSES, getCourseById } from "./courses.js";
-import { renderQrSvg } from "./qr.js";
+import { encodeQrMatrix, renderQrSvg } from "./qr.js";
 import { GolfRangefinder } from "./gps.js";
 import {
   searchCoursesByName,
@@ -44,6 +44,37 @@ const VALID_PASS_CODES = {
   GROUP2026: "outing",
   STROKELIMIT: "outing",
   SEASON2026: "season"
+};
+const TOURNAMENT_CODES = {
+  CHARITY2026: "Charity Scramble Guest Pass",
+  SCRAMBLE2026: "Tournament Guest Pass",
+  SPOKANE2026: "Spokane League Guest Pass",
+  FIRSTTEE26: "First-Tee Guest Pass",
+  SCOTTSDALEOPEN: "Scottsdale Chamber Open Guest Pass",
+  SUNRISEROTARY: "Scottsdale Sunrise Rotary Guest Pass",
+  FRESHSTARTAZ: "Fresh Start Charity Classic Guest Pass",
+  DESERTSHOOTOUT: "Desert Shootout Guest Pass",
+  NAPLESSCRAMBLE: "Estero Charity Scramble Guest Pass",
+  SWFLCLASSIC: "SWFL Golf Classic Guest Pass",
+  PURPLEPLAYAS: "Purple Playas Charity Guest Pass",
+  PAGSCLASSIC: "Pags Family Golf Classic Guest Pass",
+  AUSTINROTARY: "Austin-Southwest Rotary Guest Pass",
+  STRIDESDFW: "STRIDES Annual Golf Guest Pass",
+  CHAMPIONSROTARY: "Champions Rotary Golf Guest Pass",
+  METRORELIEF: "Metro Relief Golf Classic Guest Pass",
+  PLACENTIAROTARY: "Placentia Rotary Golf Guest Pass",
+  SCDFCLASSIC: "SCDF Charity Golf Classic Guest Pass",
+  ELEVATESD: "Elevate Charities Golf Guest Pass",
+  TOWNELAKEGA: "Towne Lake Rotary Golf Guest Pass",
+  CHATEAUELAN: "Chateau Elan Military Support Guest Pass",
+  DUNWOODYROTARY: "Dunwoody Rotary Golf Guest Pass",
+  FISHERHOUSESC: "Fisher House Golf Classic Guest Pass",
+  KIDSCHANCESC: "Kids' Chance SC Golf Guest Pass",
+  MYRTLEBEACH27: "Family Golf Week Guest Pass",
+  DOWNRIVER27: "Downriver Men's Club Guest Pass",
+  COTTONCLASSIC: "Cotton Classic Charity Guest Pass",
+  MAXEYOPEN: "The Maxey Open Guest Pass",
+  CDACHAMBER: "CdA Leadership Classic Guest Pass"
 };
 
 let state = loadState();
@@ -142,10 +173,89 @@ function saveProShopWaitlist(entry) {
   }
 }
 
-function applyPassUnlock(tier = "outing") {
+function formatTournamentNameFromSlug(slug) {
+  const cleaned = String(slug || "")
+    .replace(/^TOURN[-_]?/i, "")
+    .replace(/[-_]+/g, " ")
+    .trim();
+  if (!cleaned) return "Tournament Guest Pass";
+  return cleaned
+    .split(/\s+/)
+    .map((w) => (w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
+    .join(" ");
+}
+
+function resolveTournamentPass(rawCode, rawEventName = "") {
+  const codeNorm = String(rawCode || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "");
+  const eventClean = String(rawEventName || "").trim().slice(0, 44);
+  const eventCodeNorm = eventClean.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+
+  if (codeNorm && TOURNAMENT_CODES[codeNorm]) {
+    const label = eventClean && eventCodeNorm !== codeNorm ? `${eventClean} Guest Pass` : TOURNAMENT_CODES[codeNorm];
+    return {
+      code: codeNorm,
+      label,
+      outingTitle: eventClean && eventCodeNorm !== codeNorm ? eventClean : TOURNAMENT_CODES[codeNorm].replace(/\s+Guest Pass$/i, "")
+    };
+  }
+
+  if (codeNorm && codeNorm.startsWith("TOURN-") && codeNorm.length >= 7) {
+    const pretty = eventClean && eventCodeNorm !== codeNorm ? eventClean : formatTournamentNameFromSlug(codeNorm);
+    return {
+      code: codeNorm,
+      label: `${pretty} Guest Pass`,
+      outingTitle: pretty
+    };
+  }
+
+  if (eventClean && codeNorm === "TOURNAMENT") {
+    return {
+      code: `TOURN-${eventCodeNorm.slice(0, 16) || "EVENT"}`,
+      label: `${eventClean} Guest Pass`,
+      outingTitle: eventClean
+    };
+  }
+
+  if (!codeNorm && eventCodeNorm && TOURNAMENT_CODES[eventCodeNorm]) {
+    return {
+      code: eventCodeNorm,
+      label: TOURNAMENT_CODES[eventCodeNorm],
+      outingTitle: TOURNAMENT_CODES[eventCodeNorm].replace(/\s+Guest Pass$/i, "")
+    };
+  }
+
+  if (!codeNorm && eventCodeNorm && eventCodeNorm.startsWith("TOURN-") && eventCodeNorm.length >= 7) {
+    const pretty = formatTournamentNameFromSlug(eventCodeNorm);
+    return {
+      code: eventCodeNorm,
+      label: `${pretty} Guest Pass`,
+      outingTitle: pretty
+    };
+  }
+
+  return null;
+}
+
+function applyPassUnlock(tier = "outing", meta = {}) {
   state.passUnlocked = true;
-  if (tier === "season" || state.passTier !== "season") {
-    state.passTier = tier === "season" ? "season" : "outing";
+  if (tier === "season") {
+    state.passTier = "season";
+  } else if (state.passTier !== "season") {
+    state.passTier = tier === "tournament" ? "tournament" : "outing";
+  }
+  if (tier === "tournament") {
+    state.tournamentCode = meta.code || state.tournamentCode || "TOURNAMENT";
+    state.tournamentLabel = meta.label || state.tournamentLabel || "Tournament Guest Pass";
+    if (
+      meta.outingTitle &&
+      state.outingName === "Saturday Morning Scramble" &&
+      !hasRecordedScores(state)
+    ) {
+      state.outingName = meta.outingTitle.slice(0, 48);
+    }
   }
   saveState();
 }
@@ -169,6 +279,7 @@ function handleIncomingUrlParams() {
   let changedUrl = false;
   let hadJoinParam = false;
   let hadPassParam = false;
+  let hadEventParam = false;
 
   // 1. Incoming 1st-Tee QR join payload (?join=...)
   const joinPayload = params.get("join");
@@ -178,10 +289,20 @@ function handleIncomingUrlParams() {
       const joined = decodeOutingSharePayload(joinPayload);
       const keepLocalPass = state.passUnlocked;
       const keepLocalTier = state.passTier;
+      const keepTournCode = state.tournamentCode;
+      const keepTournLabel = state.tournamentLabel;
       state = joined;
       if (keepLocalPass) {
         state.passUnlocked = true;
-        state.passTier = keepLocalTier === "season" ? "season" : (state.passTier || keepLocalTier || "outing");
+        if (keepLocalTier === "season") {
+          state.passTier = "season";
+        } else if (!state.passTier) {
+          state.passTier = keepLocalTier || "outing";
+          if (state.passTier === "tournament") {
+            state.tournamentCode = state.tournamentCode || keepTournCode || "";
+            state.tournamentLabel = state.tournamentLabel || keepTournLabel || "Tournament Guest Pass";
+          }
+        }
       }
       saveState();
       showToast(`Joined "${state.outingName}" (${state.teams.length} groups).`);
@@ -210,13 +331,28 @@ function handleIncomingUrlParams() {
     changedUrl = true;
   }
 
+  // 3. Custom Tournament Event Pass (?event=CODE or ?event=NAME&code=TOURNAMENT or ?code=TOURN-...)
+  const rawEventParam = params.get("event");
+  const rawCodeParam = params.get("code");
+  if ((rawEventParam && rawEventParam.trim() !== "") || (rawCodeParam && rawCodeParam.trim() !== "")) {
+    const resolved = resolveTournamentPass(rawCodeParam || "", rawEventParam || "");
+    if (resolved) {
+      hadEventParam = true;
+      applyPassUnlock("tournament", resolved);
+      showToast(`${resolved.label} active. All 18 holes, Skins, and 19th-Hole export unlocked.`);
+      params.delete("event");
+      params.delete("code");
+      changedUrl = true;
+    }
+  }
+
   if (changedUrl && window.history && window.history.replaceState) {
     const cleanQuery = params.toString();
     const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`;
     window.history.replaceState({}, "", cleanUrl);
   }
 
-  return { hadJoinParam, hadPassParam };
+  return { hadJoinParam, hadPassParam, hadEventParam };
 }
 
 function renderHomeView() {
@@ -229,8 +365,13 @@ function renderHomeView() {
   if (seasonLink) seasonLink.href = CHECKOUT_SEASON_URL;
   if (statusBadge) {
     if (state.passUnlocked) {
-      statusBadge.textContent =
-        state.passTier === "season" ? "Season Pass Active" : "Outing Pass Active";
+      if (state.passTier === "season") {
+        statusBadge.textContent = "Season Pass Active";
+      } else if (state.passTier === "tournament") {
+        statusBadge.textContent = "Tournament Guest Active";
+      } else {
+        statusBadge.textContent = "Outing Pass Active";
+      }
     } else {
       statusBadge.textContent = "Founding Rate Open";
     }
@@ -282,12 +423,20 @@ function switchView(viewName, options = { scroll: true }) {
 function renderTopBar() {
   document.getElementById("topbar-outing-label").textContent = state.outingName || "Stroke Limit Golf";
   const passBtn = document.getElementById("btn-pass-pill");
+  passBtn.classList.remove("is-unlocked", "is-tournament");
   if (state.passUnlocked) {
-    passBtn.textContent = state.passTier === "season" ? "Season Pass Active" : "Outing Pass Active";
-    passBtn.classList.add("is-unlocked");
+    if (state.passTier === "season") {
+      passBtn.textContent = "Season Pass Active";
+      passBtn.classList.add("is-unlocked");
+    } else if (state.passTier === "tournament") {
+      passBtn.textContent = "Tournament Guest Active";
+      passBtn.classList.add("is-tournament");
+    } else {
+      passBtn.textContent = "Outing Pass Active";
+      passBtn.classList.add("is-unlocked");
+    }
   } else {
     passBtn.textContent = "$9.99 / $39 Pass";
-    passBtn.classList.remove("is-unlocked");
   }
 }
 
@@ -1006,14 +1155,201 @@ function renderBoardView() {
 
   html += `</tbody>`;
   table.innerHTML = html;
+
+  // Post-round golfer conversion banner when unlocked via a Tournament Guest Pass
+  const upsellEl = document.getElementById("board-tournament-upsell");
+  const upsellEyebrow = document.getElementById("board-tournament-eyebrow");
+  const upsellBtn = document.getElementById("btn-board-tournament-season");
+  if (upsellEl) {
+    const showTournamentUpsell = Boolean(state.passUnlocked && state.passTier === "tournament");
+    upsellEl.classList.toggle("hidden", !showTournamentUpsell);
+    if (showTournamentUpsell) {
+      if (upsellEyebrow) {
+        upsellEyebrow.textContent = (state.tournamentLabel || "Tournament Guest Pass").toUpperCase();
+      }
+      if (upsellBtn) {
+        upsellBtn.href = CHECKOUT_SEASON_URL;
+      }
+    }
+  }
 }
 
 // VIEW 4: OUTING SETUP & 1ST-TEE QR
 function buildShareUrl(includeScores) {
   const encoded = encodeOutingSharePayload(state, includeScores);
   const base = `${window.location.origin}${window.location.pathname}`;
-  const safeBase = base.startsWith("http") ? base : "https://strokelimitgolf.com/";
+  const safeBase = base.startsWith("http") ? base : "https://strokelimit.com/";
   return `${safeBase}?join=${encoded}`;
+}
+
+function exportCartDashQrSheetPng() {
+  const shareUrl = buildShareUrl(false);
+  const qr = encodeQrMatrix(shareUrl);
+  const courseLabel = resolveOutingCourseName(state);
+  const capLabel = CAP_RULES[state.capRule]?.shortLabel || "Double Par";
+  const formatLabel = FORMAT_LABELS[state.format] || "Party Scramble";
+  const outingTitle = (state.outingName || "Saturday Morning Scramble").slice(0, 44);
+
+  // 8.5 x 11 inch printable portrait sheet at 200 DPI (1700 x 2200)
+  const width = 1700;
+  const height = 2200;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  // Clean print-friendly Warm Sand outer background with crisp white interior
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, width, height);
+
+  // Outer Clubhouse Emerald print border
+  drawRoundedRect(ctx, 56, 56, width - 112, height - 112, 36);
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = "#0B3D2E";
+  ctx.stroke();
+
+  // Inner Championship Gold hairline frame
+  drawRoundedRect(ctx, 78, 78, width - 156, height - 156, 26);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#C89B2B";
+  ctx.stroke();
+
+  // Top Clubhouse Emerald header block
+  drawRoundedRect(ctx, 96, 96, width - 192, 380, 22);
+  ctx.fillStyle = "#0B3D2E";
+  ctx.fill();
+
+  // Gold accent bar inside header bottom
+  ctx.fillStyle = "#C89B2B";
+  ctx.fillRect(96, 456, width - 192, 12);
+
+  // Header eyebrow
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#F2D27B";
+  ctx.font = "800 30px system-ui, -apple-system, sans-serif";
+  ctx.fillText("STROKE LIMIT GOLF  |  CART-DASH QUICK START", width / 2, 168);
+
+  // Outing / Tournament Name (auto-wrap up to 2 lines)
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "800 66px system-ui, -apple-system, sans-serif";
+  const titleLines = wrapCanvasText(ctx, outingTitle, width - 300).slice(0, 2);
+  if (titleLines.length === 1) {
+    ctx.fillText(titleLines[0], width / 2, 276);
+  } else {
+    ctx.font = "800 56px system-ui, -apple-system, sans-serif";
+    ctx.fillText(titleLines[0], width / 2, 248);
+    ctx.fillText(titleLines[1], width / 2, 316);
+  }
+
+  // Course + format metadata line
+  ctx.fillStyle = "#CFE6DA";
+  ctx.font = "700 30px system-ui, -apple-system, sans-serif";
+  ctx.fillText(`${courseLabel}  |  ${state.holesCount} Holes  |  ${formatLabel}  |  Cap: ${capLabel}`, width / 2, 410);
+
+  // Optional Tournament Guest Code badge
+  let qrTopY = 532;
+  if (state.passUnlocked && state.passTier === "tournament" && state.tournamentCode) {
+    drawRoundedRect(ctx, width / 2 - 420, 514, 840, 68, 34);
+    ctx.fillStyle = "#FDF6E3";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#C89B2B";
+    ctx.stroke();
+
+    ctx.fillStyle = "#0B3D2E";
+    ctx.font = "800 28px system-ui, -apple-system, sans-serif";
+    ctx.fillText(`FREE TOURNAMENT PASS INCLUDED  |  CODE: ${state.tournamentCode}`, width / 2, 558);
+    qrTopY = 612;
+  }
+
+  // Huge crisp scannable QR code card centered on page
+  const qrCardSize = 860;
+  const qrCardX = Math.round((width - qrCardSize) / 2);
+  const qrCardY = qrTopY;
+
+  drawRoundedRect(ctx, qrCardX, qrCardY, qrCardSize, qrCardSize, 32);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = "#0B3D2E";
+  ctx.stroke();
+
+  // Draw pixel-sharp QR modules directly from ISO/IEC 18004 matrix
+  const quiet = 4;
+  const totalModules = qr.size + quiet * 2;
+  const innerPad = 42;
+  const availablePx = qrCardSize - innerPad * 2;
+  const cellPx = Math.floor(availablePx / totalModules);
+  const drawnSize = cellPx * totalModules;
+  const startX = qrCardX + Math.floor((qrCardSize - drawnSize) / 2);
+  const startY = qrCardY + Math.floor((qrCardSize - drawnSize) / 2);
+
+  ctx.fillStyle = "#0B3D2E";
+  for (let r = 0; r < qr.size; r += 1) {
+    for (let c = 0; c < qr.size; c += 1) {
+      if (qr.modules[r][c]) {
+        ctx.fillRect(startX + (c + quiet) * cellPx, startY + (r + quiet) * cellPx, cellPx, cellPx);
+      }
+    }
+  }
+
+  // Domain callout right below QR code
+  const urlY = qrCardY + qrCardSize + 72;
+  ctx.fillStyle = "#0B3D2E";
+  ctx.font = "800 50px system-ui, -apple-system, sans-serif";
+  ctx.fillText("strokelimit.com", width / 2, urlY);
+
+  ctx.fillStyle = "#4B5951";
+  ctx.font = "700 26px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Scan with your iPhone or Android camera - Opens straight in Safari or Chrome", width / 2, urlY + 46);
+
+  // 3-Step Player Instructions Box
+  const stepsBoxY = urlY + 84;
+  const stepsBoxH = 382;
+  drawRoundedRect(ctx, 140, stepsBoxY, width - 280, stepsBoxH, 24);
+  ctx.fillStyle = "#F7F5EF";
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#D5CFC0";
+  ctx.stroke();
+
+  const steps = [
+    { num: "1", text: "Point Phone Camera at QR" },
+    { num: "2", text: "Instant Satellite Yards to Pin" },
+    { num: "3", text: "Live Scramble Leaderboard - Zero App Download" }
+  ];
+
+  ctx.textAlign = "left";
+  steps.forEach((step, idx) => {
+    const rowY = stepsBoxY + 96 + idx * 114;
+
+    // Gold/Emerald numbered circle badge
+    ctx.beginPath();
+    ctx.arc(232, rowY - 12, 36, 0, Math.PI * 2);
+    ctx.fillStyle = "#0B3D2E";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#C89B2B";
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#F2D27B";
+    ctx.font = "800 38px system-ui, -apple-system, sans-serif";
+    ctx.fillText(step.num, 232, rowY + 2);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#141A17";
+    ctx.font = "800 40px system-ui, -apple-system, sans-serif";
+    ctx.fillText(step.text, 298, rowY + 2);
+  });
+
+  // Footer
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#4B5951";
+  ctx.font = "700 24px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Zero App Store Download  |  Free Satellite Golf GPS  |  strokelimit.com", width / 2, height - 116);
+
+  return canvas.toDataURL("image/png");
 }
 
 function renderQrCode() {
@@ -1373,12 +1709,17 @@ function openPassModal() {
   document.getElementById("btn-upgrade-season-link").href = CHECKOUT_SEASON_URL;
 
   const isSeason = state.passUnlocked && state.passTier === "season";
+  const isTournament = state.passUnlocked && state.passTier === "tournament";
   document.getElementById("pass-unlocked-title").textContent = isSeason
     ? "Season Pass Active"
-    : "Single Outing Pass Active";
+    : isTournament
+      ? `Tournament Guest Active (${state.tournamentLabel || "Tournament Guest Pass"})`
+      : "Single Outing Pass Active";
   document.getElementById("pass-unlocked-desc").textContent = isSeason
     ? "Unlimited rounds, all 18 holes, QR joins, 19th-Hole PNG exports, and 15% off Stroke Limit Pro Shop drops are active on this device."
-    : "All 18 holes, QR joins, and 19th-Hole PNG exports are unlocked for this outing on this device and any phone joining your QR link.";
+    : isTournament
+      ? "Your tournament round is unlocked: full 18-hole scoring, Leaderboard, Skins/CTP/Long Drive, and 19th-Hole PNG export are open. Keep it for your weekend foursome with the Founding Golfer Season Pass below."
+      : "All 18 holes, QR joins, and 19th-Hole PNG exports are unlocked for this outing on this device and any phone joining your QR link.";
   document.getElementById("pass-upgrade-season-wrap").classList.toggle("hidden", !state.passUnlocked || isSeason);
 
   document.getElementById("pass-unlocked-box").classList.toggle("hidden", !state.passUnlocked);
@@ -1670,6 +2011,23 @@ function bindEvents() {
 
   // Outing Setup & QR
   document.getElementById("chk-qr-include-scores").addEventListener("change", renderQrCode);
+
+  document.getElementById("btn-print-cart-qr-sheet").addEventListener("click", () => {
+    try {
+      const dataUrl = exportCartDashQrSheetPng();
+      const link = document.createElement("a");
+      const slug = (state.outingName || "stroke-limit-golf")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") || "tournament";
+      link.download = `${slug}-cart-dash-qr-sheet.png`;
+      link.href = dataUrl;
+      link.click();
+      showToast("8.5x11 Cart-Dash QR Sheet PNG downloaded. Ready to print for golf carts.");
+    } catch {
+      showToast("Could not generate Cart-Dash QR Sheet. Shorten team names slightly and try again.");
+    }
+  });
 
   document.getElementById("btn-copy-join-link").addEventListener("click", async () => {
     const includeScores = document.getElementById("chk-qr-include-scores").checked;
@@ -2013,13 +2371,19 @@ function bindEvents() {
     const feedback = document.getElementById("code-feedback");
     const normalized = input.value.trim().toUpperCase().replace(/\s+/g, "");
     const matchedTier = VALID_PASS_CODES[normalized];
+    const matchedTournament = matchedTier ? null : resolveTournamentPass(normalized);
 
-    if (matchedTier) {
-      applyPassUnlock(matchedTier);
-      feedback.textContent =
-        matchedTier === "season"
-          ? "Season Pass unlocked. Unlimited rounds and 15% Pro Shop perks active."
-          : "Single Outing Pass unlocked for your group.";
+    if (matchedTier || matchedTournament) {
+      if (matchedTournament) {
+        applyPassUnlock("tournament", matchedTournament);
+        feedback.textContent = `${matchedTournament.label} unlocked. All 18 holes and 19th-Hole export are open.`;
+      } else {
+        applyPassUnlock(matchedTier);
+        feedback.textContent =
+          matchedTier === "season"
+            ? "Season Pass unlocked. Unlimited rounds and 15% Pro Shop perks active."
+            : "Single Outing Pass unlocked for your group.";
+      }
       feedback.classList.add("is-ok");
       renderTopBar();
       setTimeout(() => {
@@ -2032,7 +2396,7 @@ function bindEvents() {
       }, 650);
     } else {
       feedback.classList.remove("is-ok");
-      feedback.textContent = "Code not recognized. Check your confirmation email or pick a pass above.";
+      feedback.textContent = "Code not recognized. Check your tournament flyer, confirmation email, or pick a pass above.";
     }
   });
 }
@@ -2048,11 +2412,11 @@ if ("serviceWorker" in navigator) {
 
 // Boot with smart auto-routing:
 // - Cold visitors / SEO / Christmas shoppers -> Clubhouse Homepage ("home")
-// - Returning mid-round golfers (1+ recorded score) or ?join= / ?pass= arrivals -> Scorecard ("score")
+// - Returning mid-round golfers (1+ recorded score) or ?join= / ?pass= / ?event= arrivals -> Scorecard ("score")
 const urlFlags = handleIncomingUrlParams();
 bindEvents();
 const initialView =
-  urlFlags.hadJoinParam || urlFlags.hadPassParam || hasRecordedScores(state)
+  urlFlags.hadJoinParam || urlFlags.hadPassParam || urlFlags.hadEventParam || hasRecordedScores(state)
     ? "score"
     : "home";
 switchView(initialView, { scroll: false });

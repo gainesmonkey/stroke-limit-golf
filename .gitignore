@@ -1,0 +1,4 @@
+# Internal marketing media and voiceovers (do not publish to GitHub Pages)
+marketing/
+.DS_Store
+Thumbs.db

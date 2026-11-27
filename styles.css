@@ -164,6 +164,13 @@ button, input, select {
   border-color: #79D4A6;
 }
 
+.btn-pass.is-tournament {
+  background: linear-gradient(135deg, #F2D27B 0%, #C89B2B 100%);
+  color: #141A17;
+  border-color: #FFF1C2;
+  box-shadow: 0 2px 10px rgba(200, 155, 43, 0.38);
+}
+
 /* TOAST */
 .toast-banner {
   position: fixed;
@@ -1692,6 +1699,33 @@ button, input, select {
   gap: 10px;
 }
 
+.tournament-upsell-banner {
+  background: linear-gradient(155deg, #0B3D2E 0%, #072A1F 100%);
+  color: #FFFFFF;
+  border: 2px solid var(--gold);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.tournament-upsell-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #F2D27B;
+  margin-bottom: 4px;
+}
+
+.tournament-upsell-text {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #E3F0E9;
+}
+
 /* OUTING SETUP & QR */
 .qr-layout {
   display: grid;
@@ -1729,6 +1763,22 @@ button, input, select {
   font-size: 0.8rem;
   color: var(--muted);
   font-weight: 600;
+}
+
+.cart-sheet-cta {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1.5px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cart-sheet-help {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.4;
 }
 
 .form-grid {
@@ -2587,6 +2637,17 @@ button, input, select {
 
   .qr-layout {
     grid-template-columns: 240px 1fr;
+  }
+
+  .tournament-upsell-banner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .tournament-upsell-banner .btn {
+    flex-shrink: 0;
   }
 
   .export-actions,

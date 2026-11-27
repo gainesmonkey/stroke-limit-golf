@@ -541,6 +541,14 @@
           <button type="button" class="btn btn-outline" id="btn-print-card">Print / Save PDF</button>
         </div>
       </div>
+
+      <div id="board-tournament-upsell" class="card tournament-upsell-banner hidden no-print" role="region" aria-label="Founding Golfer Season Pass Offer">
+        <div class="tournament-upsell-copy">
+          <div class="tournament-upsell-eyebrow" id="board-tournament-eyebrow">TOURNAMENT GUEST PASS ACTIVE</div>
+          <p class="tournament-upsell-text">Loved Stroke Limit Golf at today's tournament? Keep it for your weekend foursome: Founding Golfer Season Pass $39/yr (Reg. $49/yr).</p>
+        </div>
+        <a id="btn-board-tournament-season" class="btn btn-gold" href="https://buy.stripe.com/5kQ5kD1Un9kx5v792h6g80t" target="_blank" rel="noopener">Lock In $39/yr Founding Pass</a>
+      </div>
     </section>
 
     <!-- VIEW 4: OUTING SETUP & 1ST-TEE QR -->
@@ -566,6 +574,11 @@
             <button type="button" class="btn btn-outline" id="btn-import-link">Paste Sync Link</button>
             <div class="qr-meta" id="qr-meta-caption">QR ready</div>
           </div>
+        </div>
+
+        <div class="cart-sheet-cta no-print">
+          <button type="button" class="btn btn-gold btn-full" id="btn-print-cart-qr-sheet">Print Cart-Dash QR Sheet (Tournament Organizers)</button>
+          <p class="cart-sheet-help">Exports a crisp 8.5x11 flyer PNG with your outing name, scannable QR code, and 3-step player instructions for golf cart dashes or check-in tables.</p>
         </div>
       </div>
 
@@ -1001,10 +1014,10 @@
           <button type="button" class="btn-link-gift" id="btn-modal-gift-voucher">Gifting a Season Pass for Christmas? Print a Gift Voucher &rarr;</button>
         </div>
 
-        <div class="code-divider"><span>Already have a Pass Code?</span></div>
+        <div class="code-divider"><span>Have a Pass Code or Tournament Code?</span></div>
 
         <form id="form-unlock-code" class="code-form">
-          <input type="text" id="input-unlock-code" placeholder="Enter pass code" autocomplete="off" autocapitalize="characters" />
+          <input type="text" id="input-unlock-code" placeholder="Enter pass or tournament code" autocomplete="off" autocapitalize="characters" />
           <button type="submit" class="btn btn-primary">Unlock</button>
         </form>
         <div id="code-feedback" class="code-feedback" role="alert"></div>

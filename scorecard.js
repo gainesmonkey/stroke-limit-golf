@@ -68,6 +68,8 @@ export function createDefaultOuting() {
     },
     passUnlocked: false,
     passTier: null,
+    tournamentCode: "",
+    tournamentLabel: "",
     unit: "yards"
   };
 }
@@ -309,6 +311,10 @@ export function encodeOutingSharePayload(outing, includeScores = false) {
       outing.sideGames.longDrive ? 1 : 0
     ],
     p: outing.passUnlocked ? 1 : 0,
+    pt: outing.passUnlocked && outing.passTier === "tournament" ? "t" : "",
+    tc: outing.passUnlocked && outing.passTier === "tournament" && outing.tournamentCode
+      ? String(outing.tournamentCode).slice(0, 24)
+      : "",
     t: outing.teams.slice(0, 8).map((team) => {
       const row = [team.name.slice(0, 22), (team.members || "").slice(0, 22)];
       if (includeScores) {
@@ -326,6 +332,8 @@ export function encodeOutingSharePayload(outing, includeScores = false) {
   };
   if (!compact.cn) delete compact.cn;
   if (!compact.ps) delete compact.ps;
+  if (!compact.pt) delete compact.pt;
+  if (!compact.tc) delete compact.tc;
   return toBase64Url(JSON.stringify(compact));
 }
 
@@ -362,7 +370,13 @@ export function decodeOutingSharePayload(encoded) {
 
   if (parsed.p === 1) {
     base.passUnlocked = true;
-    base.passTier = "outing";
+    if (parsed.pt === "t") {
+      base.passTier = "tournament";
+      base.tournamentCode = parsed.tc ? String(parsed.tc).slice(0, 24).toUpperCase() : "";
+      base.tournamentLabel = base.outingName ? `${base.outingName} Guest Pass` : "Tournament Guest Pass";
+    } else {
+      base.passTier = "outing";
+    }
   }
 
   base.teams = parsed.t.slice(0, 12).map((row, idx) => {
