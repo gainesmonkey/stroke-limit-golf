@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B3D2E" />
+  <meta name="description" content="Zero-download party golf scramble scorecard, automatic stroke limit caps, instant first-tee QR join, and free live GPS yardage to the pin." />
+  <title>Stroke Limit Golf | Zero-Download Scorecard &amp; GPS Rangefinder</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B3D2E'/%3E%3Cpath d='M22 14v36' stroke='%23FFFFFF' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M24 16l22 8-22 8z' fill='%23C89B2B'/%3E%3Cellipse cx='22' cy='51' rx='10' ry='3.5' fill='%231B6B46'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand-lockup">
+        <span class="brand-flag" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <path d="M8 4v20" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
+            <path d="M9.5 5.2L22 10.2 9.5 15.2V5.2Z" fill="#C89B2B" />
+            <ellipse cx="8" cy="24.2" rx="4.5" ry="1.8" fill="#54B983" />
+          </svg>
+        </span>
+        <div>
+          <div class="brand-name">Stroke Limit Golf</div>
+          <div class="brand-sub" id="topbar-outing-label">Saturday Morning Scramble</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn-pill btn-qr-quick" id="btn-open-qr" aria-label="First-tee QR share">
+          QR Share
+        </button>
+        <button type="button" class="btn-pill btn-pass" id="btn-pass-pill">
+          $9.99 / $29 Pass
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast-banner" class="toast-banner hidden no-print" role="status" aria-live="polite"></div>
+
+  <main class="app-main">
+    <!-- VIEW 1: SCORECARD -->
+    <section id="view-score" class="view active" aria-label="Hole Scorecard">
+      <div class="score-hero-strip no-print">
+        <div class="hole-nav-row">
+          <button type="button" class="btn-step-hole" id="btn-prev-hole" aria-label="Previous hole">&larr;</button>
+          <div class="hole-center-meta">
+            <div class="hole-title-row">
+              <h1 id="active-hole-heading">Hole 1</h1>
+              <span class="badge-par" id="active-hole-par">Par 4</span>
+              <span class="badge-yards" id="active-hole-yards">378 yds</span>
+            </div>
+            <div class="hole-cap-line" id="active-hole-cap-line">
+              Stroke Limit: Double Par (Max 8)
+            </div>
+          </div>
+          <button type="button" class="btn-step-hole" id="btn-next-hole" aria-label="Next hole">&rarr;</button>
+        </div>
+
+        <div class="hole-strip-scroll" id="hole-selector-strip" role="tablist" aria-label="Select hole"></div>
+      </div>
+
+      <!-- Free preview callout shown when tapping locked hole 4+ -->
+      <div id="hole-lock-banner" class="lock-card hidden no-print">
+        <div class="lock-card-eyebrow">FREE 3-HOLE PREVIEW COMPLETE</div>
+        <h2>Unlock All 18 Holes for the Whole Group</h2>
+        <p>Holes 1 through 3 and the live GPS rangefinder are free to test on the practice green or from your desk. Grab a $9.99 Single Outing Pass ($2.50/player in a foursome) or upgrade to the $29/yr Season Pass for unlimited rounds plus 15% off Pro Shop drops.</p>
+        <div class="lock-card-actions">
+          <button type="button" class="btn btn-gold" id="btn-unlock-from-hole">Unlock Pass ($9.99 Outing / $29 Yr)</button>
+          <button type="button" class="btn btn-outline" id="btn-back-to-hole-1">Back to Hole 1</button>
+        </div>
+      </div>
+
+      <!-- Team scoring cards -->
+      <div id="score-active-body">
+        <div class="skins-strip" id="hole-skins-strip"></div>
+        <div class="team-score-list" id="team-score-list"></div>
+
+        <!-- Per-hole side games (CTP / Long Drive) -->
+        <div class="card sidegames-card" id="hole-sidegames-card">
+          <div class="card-header-row">
+            <h2 class="card-title">Hole Honors</h2>
+            <span class="card-kicker" id="hole-honors-kicker">Optional Party Side Games</span>
+          </div>
+          <div class="honors-grid" id="hole-honors-grid"></div>
+        </div>
+
+        <!-- Quick utility bar -->
+        <div class="quick-bar no-print">
+          <button type="button" class="btn btn-secondary" id="btn-jump-gps">Open GPS for Hole <span id="jump-gps-hole-num">1</span></button>
+          <button type="button" class="btn btn-outline" id="btn-edit-hole-par">Adjust Hole Par</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: GPS RANGEFINDER -->
+    <section id="view-gps" class="view" aria-label="GPS Rangefinder">
+      <div class="gps-hud-card">
+        <div class="gps-hud-top">
+          <div class="gps-source-pill" id="gps-source-pill">DEMO TEE</div>
+          <div class="gps-toggles">
+            <div class="segmented" role="group" aria-label="Map layer">
+              <button type="button" class="seg-btn active" data-layer="satellite">Satellite</button>
+              <button type="button" class="seg-btn" data-layer="street">Map</button>
+            </div>
+            <div class="segmented" role="group" aria-label="Distance unit">
+              <button type="button" class="seg-btn active" data-unit="yards">YDS</button>
+              <button type="button" class="seg-btn" data-unit="meters">M</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="yardage-readout-grid">
+          <div class="yard-box yard-sub">
+            <span class="yard-label">EST. FRONT</span>
+            <strong class="yard-num" id="gps-front">--</strong>
+            <span class="yard-unit" data-unit-label>yds</span>
+          </div>
+          <div class="yard-box yard-main">
+            <span class="yard-label">TO PIN</span>
+            <strong class="yard-num" id="gps-center">--</strong>
+            <span class="yard-unit" data-unit-label>yds</span>
+          </div>
+          <div class="yard-box yard-sub">
+            <span class="yard-label">EST. BACK</span>
+            <strong class="yard-num" id="gps-back">--</strong>
+            <span class="yard-unit" data-unit-label>yds</span>
+          </div>
+        </div>
+
+        <div id="gps-layup-bar" class="layup-bar hidden">
+          <div>To Layup: <strong id="gps-to-layup">--</strong> <span data-unit-label>yds</span></div>
+          <div>Layup to Pin: <strong id="gps-layup-pin">--</strong> <span data-unit-label>yds</span></div>
+          <button type="button" class="btn-inline-clear" id="btn-clear-layup">Clear</button>
+        </div>
+
+        <div id="gps-drive-bar" class="drive-bar hidden">
+          <div class="drive-bar-info">
+            <span class="drive-tag">DRIVE TRACKER</span>
+            <strong><span id="gps-drive-dist">0</span> <span data-unit-label>yds</span></strong>
+          </div>
+          <div class="drive-bar-actions">
+            <button type="button" class="btn-chip btn-chip-gold" id="btn-log-drive">Save Long Drive</button>
+            <button type="button" class="btn-chip" id="btn-reset-drive">Reset</button>
+          </div>
+        </div>
+
+        <p class="gps-status-line" id="gps-status-line">
+          Tap Locate Me for live GPS, or pick a Spokane course below to test from your desk.
+        </p>
+      </div>
+
+      <div class="gps-map-wrap">
+        <div id="gps-map" class="gps-map" aria-label="Interactive golf course satellite map"></div>
+      </div>
+
+      <div class="gps-controls-grid">
+        <button type="button" class="btn btn-primary" id="btn-locate-me">Locate Me (Live GPS)</button>
+        <button type="button" class="btn btn-secondary" id="btn-measure-drive">Measure My Drive</button>
+        <button type="button" class="btn btn-outline" id="btn-layup-mode">Drop Layup Point</button>
+        <button type="button" class="btn btn-outline" id="btn-demo-tee">Reset Demo Tee</button>
+      </div>
+
+      <div class="card gps-course-jump">
+        <div class="card-header-row">
+          <h2 class="card-title">Quick-Jump Spokane Courses (Demo &amp; Live)</h2>
+          <span class="card-kicker">Free OpenStreetMap + Satellite</span>
+        </div>
+        <div class="course-chip-row" id="gps-course-chips"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: LEADERBOARD & 19TH HOLE -->
+    <section id="view-board" class="view" aria-label="Leaderboard and 19th Hole Scorecard">
+      <div class="card leaderboard-card">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker" id="board-meta-line">Downriver Golf Course | 18 Holes | Double Par Cap</div>
+            <h1 class="board-title" id="board-outing-title">Saturday Morning Scramble</h1>
+          </div>
+          <span class="format-badge" id="board-format-badge">Party Scramble</span>
+        </div>
+
+        <div class="table-scroll">
+          <table class="leaderboard-table">
+            <thead>
+              <tr>
+                <th>Pos</th>
+                <th>Group / Player</th>
+                <th class="num">Thru</th>
+                <th class="num">Gross</th>
+                <th class="num">To Par</th>
+                <th class="num">Skins</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="board-honors-card">
+        <div class="card-header-row">
+          <h2 class="card-title">Side Games &amp; Honors Recap</h2>
+          <span class="card-kicker" id="board-skins-carry">Skins Active</span>
+        </div>
+        <div id="board-honors-summary" class="honors-recap-list"></div>
+      </div>
+
+      <div class="card scorecard-grid-card">
+        <div class="card-header-row">
+          <h2 class="card-title">19th-Hole Final Scorecard</h2>
+          <span class="card-kicker">Screenshot or Print Ready</span>
+        </div>
+        <div class="table-scroll">
+          <table class="full-card-table" id="full-scorecard-table"></table>
+        </div>
+        <div class="export-actions no-print">
+          <button type="button" class="btn btn-primary" id="btn-download-png">Save Scorecard PNG</button>
+          <button type="button" class="btn btn-secondary" id="btn-copy-recap">Copy Text Recap</button>
+          <button type="button" class="btn btn-outline" id="btn-print-card">Print / Save PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: OUTING SETUP & 1ST-TEE QR -->
+    <section id="view-outing" class="view" aria-label="Outing Setup and First-Tee QR">
+      <div class="card qr-card">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker">ZERO-DOWNLOAD 1ST-TEE JOIN</div>
+            <h2 class="card-title">Scan to Join This Outing</h2>
+          </div>
+          <span class="badge-emerald">No App Store</span>
+        </div>
+        <p class="muted-copy">Have your playing partners point their phone camera at this code on the first tee. Opens straight in Safari or Chrome with your course, teams, and stroke limit ready.</p>
+
+        <div class="qr-layout">
+          <div class="qr-frame" id="qr-svg-container" aria-label="QR Code"></div>
+          <div class="qr-controls">
+            <label class="toggle-row">
+              <input type="checkbox" id="chk-qr-include-scores" />
+              <span>Include current hole scores (Cart Sync)</span>
+            </label>
+            <button type="button" class="btn btn-primary" id="btn-copy-join-link">Copy Join Link</button>
+            <button type="button" class="btn btn-outline" id="btn-import-link">Paste Sync Link</button>
+            <div class="qr-meta" id="qr-meta-caption">QR ready</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card setup-card">
+        <div class="card-header-row">
+          <h2 class="card-title">Outing Rules &amp; Pace of Play</h2>
+          <span class="card-kicker">Auto-Saved Locally</span>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Outing Name</span>
+            <input type="text" id="input-outing-name" maxlength="48" placeholder="Saturday Morning Scramble" />
+          </label>
+
+          <label class="field">
+            <span>Course</span>
+            <select id="select-course"></select>
+          </label>
+
+          <label class="field hidden" id="custom-course-name-wrap">
+            <span>Custom Course Name</span>
+            <input type="text" id="input-custom-course" maxlength="48" placeholder="Enter your local course" />
+          </label>
+
+          <div class="field-row-2">
+            <label class="field">
+              <span>Holes</span>
+              <select id="select-holes-count">
+                <option value="18">18 Holes</option>
+                <option value="9">9 Holes</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Starting Hole</span>
+              <select id="select-starting-hole"></select>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Format</span>
+            <select id="select-format">
+              <option value="scramble">Party Scramble</option>
+              <option value="individual">Stroke Limit Individual</option>
+              <option value="best_ball">2-Man Best Ball</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Stroke Limit Cap (Pace of Play)</span>
+            <select id="select-cap-rule">
+              <option value="double_par">Double Par Max (6 / 8 / 10)</option>
+              <option value="triple_bogey">Triple Bogey Max (+3)</option>
+              <option value="max_8">Max 8 on Any Hole</option>
+              <option value="off">Cap Off (Count Every Swing)</option>
+            </select>
+            <small class="field-help" id="cap-rule-help">Pick up at 6 on Par 3, 8 on Par 4, 10 on Par 5.</small>
+          </label>
+        </div>
+
+        <div class="sidegames-toggles">
+          <h3>Party Side Games</h3>
+          <label class="toggle-row">
+            <input type="checkbox" id="chk-sg-skins" />
+            <span>Skins Game (outright low hole wins skin)</span>
+          </label>
+          <label class="toggle-row indent">
+            <input type="checkbox" id="chk-sg-carry" />
+            <span>Carry over tied skins to next hole</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="chk-sg-ctp" />
+            <span>Closest to the Pin (Par 3 holes)</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="chk-sg-ld" />
+            <span>Longest Drive (Par 4 &amp; Par 5 holes)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card teams-card">
+        <div class="card-header-row">
+          <h2 class="card-title">Teams &amp; Players</h2>
+          <button type="button" class="btn-chip btn-chip-emerald" id="btn-add-team">+ Add Group</button>
+        </div>
+        <div id="teams-editor-list" class="teams-editor-list"></div>
+      </div>
+
+      <div class="card danger-card">
+        <div class="card-header-row">
+          <h2 class="card-title">Round Controls</h2>
+          <span class="card-kicker">Saved on This Device</span>
+        </div>
+        <div class="danger-actions">
+          <button type="button" class="btn btn-outline" id="btn-clear-scores">Clear All Scores (Keep Teams)</button>
+          <button type="button" class="btn btn-danger-outline" id="btn-reset-outing">Reset to Fresh Outing</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: PRO SHOP (COMING SOON) -->
+    <section id="view-shop" class="view" aria-label="Stroke Limit Pro Shop">
+      <div class="proshop-hero">
+        <div class="proshop-hero-eyebrow">CLUBHOUSE APPAREL &amp; GEAR</div>
+        <h1 class="proshop-hero-title">Stroke Limit Pro Shop: Drop #1 Coming Soon</h1>
+        <p class="proshop-hero-copy">Small-batch course gear built for fast pace, clean swings, and 19th-hole recaps. Join the Drop #1 list below for 15% early access savings.</p>
+        <div class="proshop-perk-row">
+          <span class="proshop-perk-badge" id="proshop-member-perk">Season Pass Perk: 15% Off Every Apparel Drop</span>
+          <button type="button" class="btn-chip btn-chip-gold" id="btn-shop-view-pass">View Season Pass</button>
+        </div>
+      </div>
+
+      <div class="proshop-grid">
+        <article class="card product-card">
+          <div class="product-stage" aria-hidden="true">
+            <span class="product-drop-pill">DROP #1</span>
+            <svg viewBox="0 0 180 124" width="160" height="110" fill="none">
+              <ellipse cx="90" cy="108" rx="64" ry="8" fill="#E3DDD0" />
+              <path d="M40 76C40 44 62 24 90 24C118 24 140 44 140 76Z" fill="#0B3D2E" />
+              <path d="M62 76C62 46 73 25 90 25C107 25 118 46 118 76Z" fill="#F7F5EF" stroke="#D5CFC0" stroke-width="1.5" />
+              <circle cx="90" cy="23" r="4" fill="#C89B2B" />
+              <path d="M27 83C46 72 134 72 153 83C159 87 156 96 146 98C122 103 58 103 34 98C24 96 21 87 27 83Z" fill="#072A1F" />
+              <path d="M35 84C54 75 126 75 145 84C132 90 48 90 35 84Z" fill="#1B6B46" opacity="0.55" />
+              <path d="M41 75C65 69 115 69 139 75" stroke="#C89B2B" stroke-width="5" stroke-linecap="round" />
+              <path d="M48 74L53 72M60 72L65 71M72 71L77 70M84 70L89 70M96 70L101 71M108 71L113 72M120 72L125 74M132 74L136 75" stroke="#9B7414" stroke-width="1.8" stroke-linecap="round" />
+              <path d="M84 42V62" stroke="#0B3D2E" stroke-width="2.4" stroke-linecap="round" />
+              <path d="M85.2 43L100 48.2L85.2 53.4V43Z" fill="#C89B2B" />
+              <ellipse cx="84" cy="63" rx="6.5" ry="2.2" fill="#1B6B46" />
+            </svg>
+          </div>
+          <div class="product-body">
+            <h2 class="product-title">Clubhouse Rope Hat</h2>
+            <p class="product-tagline">&ldquo;Pick Up at Double Par&rdquo;</p>
+            <p class="product-specs">Embroidered structured 5-panel, Emerald / Sand</p>
+          </div>
+        </article>
+
+        <article class="card product-card">
+          <div class="product-stage" aria-hidden="true">
+            <span class="product-drop-pill">DROP #1</span>
+            <svg viewBox="0 0 180 124" width="160" height="110" fill="none">
+              <ellipse cx="90" cy="112" rx="52" ry="7" fill="#E3DDD0" />
+              <path d="M64 26L34 42L46 66L60 58V106H120V58L134 66L146 42L116 26L104 34H76L64 26Z" fill="#1B6B46" stroke="#0B3D2E" stroke-width="2" stroke-linejoin="round" />
+              <path d="M60 58V106H69V62L60 58Z" fill="#155939" />
+              <path d="M120 58V106H111V62L120 58Z" fill="#155939" />
+              <path d="M35 44L47 64L53 60L41 40L35 44Z" fill="#0B3D2E" />
+              <path d="M145 44L133 64L127 60L139 40L145 44Z" fill="#0B3D2E" />
+              <path d="M64 26L76 34L90 42L70 40L64 26Z" fill="#0B3D2E" />
+              <path d="M116 26L104 34L90 42L110 40L116 26Z" fill="#0B3D2E" />
+              <path d="M74 28C82 32 98 32 106 28" stroke="#C89B2B" stroke-width="2.2" stroke-linecap="round" />
+              <rect x="86.5" y="40" width="7" height="24" rx="2.5" fill="#0B3D2E" />
+              <circle cx="90" cy="46" r="1.7" fill="#F7F5EF" />
+              <circle cx="90" cy="53" r="1.7" fill="#F7F5EF" />
+              <circle cx="90" cy="60" r="1.7" fill="#F7F5EF" />
+              <path d="M103 48V61" stroke="#F7F5EF" stroke-width="2" stroke-linecap="round" />
+              <path d="M104 48.8L113.5 52.3L104 55.8V48.8Z" fill="#C89B2B" />
+            </svg>
+          </div>
+          <div class="product-body">
+            <h2 class="product-title">Fairway Tech Polo</h2>
+            <p class="product-tagline">&ldquo;Stroke Limit Club&rdquo;</p>
+            <p class="product-specs">Moisture-wicking stretch knit, Fairway Green</p>
+          </div>
+        </article>
+
+        <article class="card product-card">
+          <div class="product-stage" aria-hidden="true">
+            <span class="product-drop-pill">DROP #1</span>
+            <svg viewBox="0 0 180 124" width="160" height="110" fill="none">
+              <ellipse cx="90" cy="110" rx="58" ry="7" fill="#E3DDD0" />
+              <path d="M52 24C52 19 56 16 64 16C72 16 76 19 76 24V58C76 62 74 66 74 71V101C74 104 71.5 106 69.5 106C67.5 106 66 104 66 101V73C66 71 65 70 64 70C63 70 62 71 62 73V101C62 104 60.5 106 58.5 106C56.5 106 54 104 54 101V71C54 66 52 62 52 58V24Z" fill="#C89B2B" stroke="#9B7414" stroke-width="2.2" />
+              <circle cx="64" cy="40" r="11" fill="#F7F5EF" stroke="#9B7414" stroke-width="1.8" />
+              <circle cx="64" cy="40" r="6.5" fill="#0B3D2E" />
+              <circle cx="118" cy="66" r="28" fill="#C89B2B" stroke="#9B7414" stroke-width="2.5" />
+              <circle cx="118" cy="66" r="22" fill="#0B3D2E" stroke="#F7F5EF" stroke-width="1.8" />
+              <circle cx="118" cy="66" r="17" stroke="#C89B2B" stroke-width="1.2" stroke-dasharray="3 3" />
+              <path d="M113 54V78" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
+              <path d="M114.4 55L129 60.5L114.4 66V55Z" fill="#C89B2B" />
+              <ellipse cx="113" cy="79" rx="6.5" ry="2" fill="#54B983" />
+            </svg>
+          </div>
+          <div class="product-body">
+            <h2 class="product-title">19th-Hole Marker &amp; Divot Kit</h2>
+            <p class="product-tagline">&ldquo;Keep Pace. Play Fast.&rdquo;</p>
+            <p class="product-specs">Heavy brass magnetic marker + pitch tool</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="card proshop-waitlist-card">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker">EARLY ACCESS + 15% OFF</div>
+            <h2 class="card-title">Get 15% Off Drop #1: Join the Waitlist</h2>
+          </div>
+          <span class="badge-emerald">Limited Run</span>
+        </div>
+        <p class="muted-copy">Drop your email to lock in 15% off Drop #1 before inventory opens publicly. One email when the pro shop goes live.</p>
+
+        <form id="proshop-waitlist-form" class="waitlist-form">
+          <input type="email" id="proshop-email-input" placeholder="Enter your email address" autocomplete="email" inputmode="email" required />
+          <button type="submit" class="btn btn-gold" id="proshop-submit-btn">Join Waitlist (15% Off)</button>
+        </form>
+        <div id="proshop-waitlist-feedback" class="waitlist-feedback" role="alert"></div>
+
+        <div id="proshop-waitlist-confirmed" class="waitlist-confirmed-box hidden" role="status" aria-live="polite">
+          <strong>You are on the Drop #1 list. Watch your inbox for your 15% early access code.</strong>
+          <p id="proshop-confirmed-email"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM THUMB NAV -->
+  <nav class="bottom-nav no-print" aria-label="Main navigation">
+    <button type="button" class="nav-tab active" data-nav="score">
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="3" width="16" height="18" rx="2" />
+          <path d="M8 8h8M8 12h8M8 16h5" />
+        </svg>
+      </span>
+      <span>Score</span>
+    </button>
+    <button type="button" class="nav-tab" data-nav="gps">
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="7" />
+          <circle cx="12" cy="12" r="2.2" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+        </svg>
+      </span>
+      <span>GPS</span>
+    </button>
+    <button type="button" class="nav-tab" data-nav="board">
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 20V10M12 20V4M18 20v-7" />
+        </svg>
+      </span>
+      <span>Board</span>
+    </button>
+    <button type="button" class="nav-tab" data-nav="outing">
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <path d="M14 14h3v3h-3zM19 14h2v7h-7v-2" />
+        </svg>
+      </span>
+      <span>Outing</span>
+    </button>
+    <button type="button" class="nav-tab" data-nav="shop">
+      <span class="nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 8h12l-1 12H7L6 8Z" />
+          <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+        </svg>
+      </span>
+      <span>Shop</span>
+    </button>
+  </nav>
+
+  <!-- 2-TIER PASS UNLOCK MODAL ($9.99 SINGLE OUTING + $29/YR SEASON PASS) -->
+  <div id="pass-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="pass-modal-title">
+    <div class="modal-sheet modal-pass">
+      <button type="button" class="modal-close" id="btn-close-pass-modal" aria-label="Close pass modal">&times;</button>
+      <div class="modal-eyebrow">CHOOSE YOUR STROKE LIMIT PASS</div>
+      <h2 id="pass-modal-title">Unlock All 18 Holes &amp; Side Games</h2>
+      <p class="modal-lead">Zero app store download. Unlock today's group with one pass or play unlimited rounds all season.</p>
+
+      <div id="pass-unlocked-box" class="pass-active-box hidden">
+        <strong id="pass-unlocked-title">Single Outing Pass Active</strong>
+        <p id="pass-unlocked-desc">All 18 holes, QR joins, and 19th-Hole exports are unlocked on this device and any phone joining your QR link.</p>
+        <div id="pass-upgrade-season-wrap" class="pass-upgrade-row hidden">
+          <a id="btn-upgrade-season-link" class="btn btn-gold btn-full" href="#" target="_blank" rel="noopener">
+            Upgrade to Season Pass ($29/yr + 15% Off Pro Shop)
+          </a>
+        </div>
+      </div>
+
+      <div id="pass-checkout-box">
+        <div class="pricing-tier-grid">
+          <div class="tier-card">
+            <div class="tier-badge">SINGLE OUTING</div>
+            <h3 class="tier-name">Single Outing Pass</h3>
+            <div class="tier-price-row">
+              <span class="tier-price">$9.99</span>
+              <span class="tier-period">one-time</span>
+            </div>
+            <div class="tier-sub">$2.50/player in a foursome</div>
+            <ul class="tier-list">
+              <li>Full 9 &amp; 18-hole scoring for this outing</li>
+              <li>Skins, Closest to Pin &amp; Longest Drive</li>
+              <li>1st-Tee QR join &amp; cart score sync</li>
+              <li>19th-Hole shareable PNG scorecard</li>
+            </ul>
+            <a id="btn-checkout-outing" class="btn btn-primary btn-full" href="#" target="_blank" rel="noopener">
+              Get Outing Pass ($9.99)
+            </a>
+          </div>
+
+          <div class="tier-card tier-card-featured">
+            <div class="tier-badge tier-badge-gold">BEST VALUE</div>
+            <h3 class="tier-name">Season Pass</h3>
+            <div class="tier-price-row">
+              <span class="tier-price">$29</span>
+              <span class="tier-period">/year</span>
+            </div>
+            <div class="tier-sub">Unlimited rounds all season</div>
+            <ul class="tier-list">
+              <li>Unlimited rounds &amp; scrambles all season</li>
+              <li>Full live GPS rangefinder &amp; drive tracker</li>
+              <li>Unlimited 19th-Hole PNG &amp; print exports</li>
+              <li><strong>15% off Stroke Limit Pro Shop apparel drops</strong></li>
+            </ul>
+            <a id="btn-checkout-season" class="btn btn-gold btn-full" href="#" target="_blank" rel="noopener">
+              Get Season Pass ($29/yr)
+            </a>
+          </div>
+        </div>
+
+        <p class="checkout-note" id="checkout-note">Instant unlock right after checkout. Works on iPhone and Android browsers.</p>
+
+        <div class="code-divider"><span>Already have a Pass Code?</span></div>
+
+        <form id="form-unlock-code" class="code-form">
+          <input type="text" id="input-unlock-code" placeholder="Enter pass code" autocomplete="off" autocapitalize="characters" />
+          <button type="submit" class="btn btn-primary">Unlock</button>
+        </form>
+        <div id="code-feedback" class="code-feedback" role="alert"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK PAR EDITOR MODAL -->
+  <div id="par-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="par-modal-title">
+    <div class="modal-sheet modal-compact">
+      <button type="button" class="modal-close" id="btn-close-par-modal" aria-label="Close par editor">&times;</button>
+      <h2 id="par-modal-title">Set Par for Hole <span id="par-modal-hole">1</span></h2>
+      <p class="muted-copy">Match the scorecard on the tee box. Stroke limit caps update automatically.</p>
+      <div class="par-picker-row">
+        <button type="button" class="btn-par-pick" data-set-par="3">Par 3</button>
+        <button type="button" class="btn-par-pick" data-set-par="4">Par 4</button>
+        <button type="button" class="btn-par-pick" data-set-par="5">Par 5</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

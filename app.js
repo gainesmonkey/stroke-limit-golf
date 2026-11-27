@@ -1,0 +1,1270 @@
+// Stroke Limit Golf - Main Application Controller
+// Zero-download party scramble scorecard, stroke limit capper, first-tee QR share, and free GPS rangefinder.
+
+import { COURSES, getCourseById } from "./courses.js";
+import { renderQrSvg } from "./qr.js";
+import { GolfRangefinder } from "./gps.js";
+import {
+  FREE_HOLE_LIMIT,
+  FORMAT_LABELS,
+  CAP_RULES,
+  createDefaultOuting,
+  getHoleCap,
+  evaluateHoleScore,
+  formatToPar,
+  computeLeaderboard,
+  encodeOutingSharePayload,
+  decodeOutingSharePayload,
+  buildTextSummary,
+  exportScorecardPng
+} from "./scorecard.js";
+
+// Checkout and waitlist webhook endpoints for Stroke Limit Golf v1.1.
+// Configure post-purchase redirect URLs to:
+// - Single Outing Pass ($9.99): https://<your-domain>/?pass=outing2026
+// - Season Pass ($29/yr):       https://<your-domain>/?pass=season2026
+const CHECKOUT_OUTING_URL = "https://strokelimitgolf.com/checkout-outing-pass";
+const CHECKOUT_SEASON_URL = "https://strokelimitgolf.com/checkout-season-pass";
+const PROSHOP_WEBHOOK_URL = "";
+const STORAGE_KEY = "stroke_limit_golf_state_v1";
+const PROSHOP_WAITLIST_KEY = "stroke_limit_proshop_waitlist_v1";
+const URL_PASS_TOKENS = {
+  outing2026: "outing",
+  group2026: "outing",
+  season2026: "season"
+};
+const VALID_PASS_CODES = {
+  GROUP2026: "outing",
+  STROKELIMIT: "outing",
+  SEASON2026: "season"
+};
+
+let state = loadState();
+let rangefinder = null;
+let toastTimer = null;
+let activeView = "score";
+
+function loadState() {
+  const fallback = createDefaultOuting();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return fallback;
+
+    const merged = {
+      ...fallback,
+      ...parsed,
+      sideGames: { ...fallback.sideGames, ...(parsed.sideGames || {}) },
+      honors: {
+        ctp: { ...(parsed.honors?.ctp || {}) },
+        longDrive: { ...(parsed.honors?.longDrive || {}) }
+      }
+    };
+
+    if (!Array.isArray(merged.pars) || merged.pars.length !== 18) {
+      merged.pars = getCourseById(merged.courseId).holes.map((h) => h.par);
+    }
+    if (!Array.isArray(merged.teams) || merged.teams.length === 0) {
+      merged.teams = fallback.teams;
+    }
+    if (merged.passUnlocked && !merged.passTier) {
+      merged.passTier = "outing";
+    }
+    return merged;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors in private browsing modes
+  }
+}
+
+function loadProShopWaitlist() {
+  try {
+    const raw = localStorage.getItem(PROSHOP_WAITLIST_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && parsed.email ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveProShopWaitlist(entry) {
+  try {
+    localStorage.setItem(PROSHOP_WAITLIST_KEY, JSON.stringify(entry));
+  } catch {
+    // Ignore storage quota errors in private browsing modes
+  }
+}
+
+function applyPassUnlock(tier = "outing") {
+  state.passUnlocked = true;
+  if (tier === "season" || state.passTier !== "season") {
+    state.passTier = tier === "season" ? "season" : "outing";
+  }
+  saveState();
+}
+
+function showToast(message) {
+  const el = document.getElementById("toast-banner");
+  el.textContent = message;
+  el.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.add("hidden");
+  }, 3200);
+}
+
+function isHoleLocked(holeNumber) {
+  return !state.passUnlocked && holeNumber > FREE_HOLE_LIMIT;
+}
+
+function handleIncomingUrlParams() {
+  const params = new URLSearchParams(window.location.search);
+  let changedUrl = false;
+
+  // 1. Incoming 1st-Tee QR join payload (?join=...)
+  const joinPayload = params.get("join");
+  if (joinPayload) {
+    try {
+      const joined = decodeOutingSharePayload(joinPayload);
+      const keepLocalPass = state.passUnlocked;
+      const keepLocalTier = state.passTier;
+      state = joined;
+      if (keepLocalPass) {
+        state.passUnlocked = true;
+        state.passTier = keepLocalTier === "season" ? "season" : (state.passTier || keepLocalTier || "outing");
+      }
+      saveState();
+      showToast(`Joined "${state.outingName}" (${state.teams.length} groups).`);
+    } catch {
+      showToast("Could not read outing join link. Using your saved round.");
+    }
+    params.delete("join");
+    changedUrl = true;
+  }
+
+  // 2. Instant post-checkout pass unlock (?pass=outing2026 | season2026 | group2026)
+  const passParam = (params.get("pass") || "").trim().toLowerCase();
+  const matchedTier = URL_PASS_TOKENS[passParam];
+  if (matchedTier) {
+    applyPassUnlock(matchedTier);
+    showToast(
+      matchedTier === "season"
+        ? "Season Pass unlocked. Unlimited rounds and 15% Pro Shop perks active."
+        : "Single Outing Pass unlocked. All 18 holes are open."
+    );
+    params.delete("pass");
+    changedUrl = true;
+  }
+
+  if (changedUrl && window.history && window.history.replaceState) {
+    const cleanQuery = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`;
+    window.history.replaceState({}, "", cleanUrl);
+  }
+}
+
+function switchView(viewName) {
+  activeView = viewName;
+  document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+  document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
+
+  const viewEl = document.getElementById(`view-${viewName}`);
+  if (viewEl) viewEl.classList.add("active");
+
+  const navBtn = document.querySelector(`.nav-tab[data-nav="${viewName}"]`);
+  if (navBtn) navBtn.classList.add("active");
+
+  if (viewName === "gps") {
+    const isFirstInit = !rangefinder;
+    ensureRangefinder();
+    if (rangefinder) rangefinder.invalidateSize(isFirstInit);
+  } else if (viewName === "board") {
+    renderBoardView();
+  } else if (viewName === "outing") {
+    renderOutingView();
+  } else if (viewName === "shop") {
+    renderShopView();
+  } else {
+    renderScoreView();
+  }
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function renderTopBar() {
+  document.getElementById("topbar-outing-label").textContent = state.outingName || "Stroke Limit Golf";
+  const passBtn = document.getElementById("btn-pass-pill");
+  if (state.passUnlocked) {
+    passBtn.textContent = state.passTier === "season" ? "Season Pass Active" : "Outing Pass Active";
+    passBtn.classList.add("is-unlocked");
+  } else {
+    passBtn.textContent = "$9.99 / $29 Pass";
+    passBtn.classList.remove("is-unlocked");
+  }
+}
+
+function getScoreDescriptor(effective, par, capped) {
+  if (capped) return { text: "CAPPED", cls: "is-capped-tag" };
+  const diff = effective - par;
+  if (effective === 1) return { text: "ACE", cls: "is-birdie" };
+  if (diff <= -2) return { text: "EAGLE", cls: "is-birdie" };
+  if (diff === -1) return { text: "BIRDIE", cls: "is-birdie" };
+  if (diff === 0) return { text: "PAR", cls: "" };
+  if (diff === 1) return { text: "BOGEY", cls: "" };
+  if (diff === 2) return { text: "DOUBLE", cls: "" };
+  return { text: `+${diff}`, cls: "" };
+}
+
+function renderScoreView() {
+  renderTopBar();
+  const hole = Math.max(1, Math.min(state.holesCount, state.activeHole));
+  state.activeHole = hole;
+
+  const course = getCourseById(state.courseId);
+  const holeMeta = course.holes[hole - 1] || { par: 4, yards: 380 };
+  const par = state.pars[hole - 1] || holeMeta.par;
+  const capMax = getHoleCap(par, state.capRule);
+  const capMeta = CAP_RULES[state.capRule] || CAP_RULES.double_par;
+
+  document.getElementById("active-hole-heading").textContent = `Hole ${hole}`;
+  document.getElementById("active-hole-par").textContent = `Par ${par}`;
+  document.getElementById("active-hole-yards").textContent = `${holeMeta.yards} yds`;
+  document.getElementById("jump-gps-hole-num").textContent = String(hole);
+  document.getElementById("active-hole-cap-line").textContent =
+    capMax !== null
+      ? `Stroke Limit: ${capMeta.shortLabel} (Pick up at ${capMax})`
+      : "Stroke Limit: Off (Counting every swing)";
+
+  // Hole strip selector
+  const strip = document.getElementById("hole-selector-strip");
+  strip.innerHTML = Array.from({ length: state.holesCount }, (_, idx) => {
+    const hNum = idx + 1;
+    const locked = isHoleLocked(hNum);
+    const hasScore = state.teams.some((t) => t.scores[hNum] !== undefined && t.scores[hNum] !== null);
+    const classes = ["hole-pill"];
+    if (hNum === hole) classes.push("active");
+    if (hasScore) classes.push("has-score");
+    if (locked) classes.push("is-locked");
+    return `<button type="button" class="${classes.join(" ")}" data-select-hole="${hNum}" aria-label="Hole ${hNum}${locked ? " locked" : ""}">${hNum}</button>`;
+  }).join("");
+
+  const lockBanner = document.getElementById("hole-lock-banner");
+  const activeBody = document.getElementById("score-active-body");
+
+  if (isHoleLocked(hole)) {
+    lockBanner.classList.remove("hidden");
+    activeBody.classList.add("hidden");
+    return;
+  }
+
+  lockBanner.classList.add("hidden");
+  activeBody.classList.remove("hidden");
+
+  // Skins live status strip
+  const { rows, skins } = computeLeaderboard(state);
+  const skinsStrip = document.getElementById("hole-skins-strip");
+  if (state.sideGames.skins && state.teams.length >= 2) {
+    skinsStrip.classList.remove("hidden");
+    const holeSkin = skins.perHole[hole] || { status: "open", value: 1 };
+    let skinText = `Skins Active: Hole ${hole} worth ${holeSkin.value} skin${holeSkin.value === 1 ? "" : "s"}`;
+    if (holeSkin.status === "won") {
+      skinText = `Skin Won: ${holeSkin.winnerName} took ${holeSkin.value} skin${holeSkin.value === 1 ? "" : "s"} with a ${holeSkin.score}`;
+    } else if (holeSkin.status === "push") {
+      skinText = state.sideGames.skinsCarryOver
+        ? `Tied at ${holeSkin.score}: ${holeSkin.value} skin${holeSkin.value === 1 ? "" : "s"} carry over to Hole ${Math.min(state.holesCount, hole + 1)}`
+        : `Tied at ${holeSkin.score}: No skin awarded on Hole ${hole}`;
+    }
+    skinsStrip.innerHTML = `<span>${escapeHtml(skinText)}</span><span>${state.sideGames.skinsCarryOver ? "Carry-Over" : "Straight"}</span>`;
+  } else {
+    skinsStrip.classList.add("hidden");
+  }
+
+  // Team scoring rows
+  const rowMap = new Map(rows.map((r) => [r.teamId, r]));
+  const listEl = document.getElementById("team-score-list");
+
+  listEl.innerHTML = state.teams.map((team) => {
+    const evalScore = evaluateHoleScore(team.scores[hole], par, state.capRule);
+    const summary = rowMap.get(team.id);
+    const toParStr = summary ? formatToPar(summary.toPar) : "--";
+    const runClass =
+      summary && summary.toPar !== null
+        ? summary.toPar < 0
+          ? "under"
+          : summary.toPar > 0
+            ? "over"
+            : ""
+        : "";
+
+    let displayNum = "--";
+    let subHtml = `<span class="score-sub-tag">Tap + or Par ${par}</span>`;
+    if (evalScore.entered) {
+      displayNum = String(evalScore.effective);
+      const desc = getScoreDescriptor(evalScore.effective, par, evalScore.capped);
+      subHtml = `<span class="score-sub-tag ${desc.cls}">${desc.text}</span>`;
+    }
+
+    return `
+      <div class="team-score-card ${evalScore.capped ? "is-capped" : ""}">
+        <div class="team-card-top">
+          <div>
+            <div class="team-name">${escapeHtml(team.name)}</div>
+            ${team.members ? `<div class="team-members">${escapeHtml(team.members)}</div>` : ""}
+          </div>
+          <div class="team-running-pill ${runClass}">${toParStr} (${summary?.gross || 0})</div>
+        </div>
+        <div class="stepper-row">
+          <button type="button" class="btn-stroke" data-step-team="${team.id}" data-delta="-1" aria-label="Decrease score for ${escapeHtml(team.name)}">&minus;</button>
+          <div class="score-display-box">
+            <div class="score-big-num">${displayNum}</div>
+            ${subHtml}
+          </div>
+          <button type="button" class="btn-stroke btn-stroke-plus" data-step-team="${team.id}" data-delta="1" aria-label="Increase score for ${escapeHtml(team.name)}">+</button>
+        </div>
+        ${!evalScore.entered ? `<button type="button" class="btn-par-quick" data-quick-par="${team.id}">Card Par (${par})</button>` : ""}
+      </div>
+    `;
+  }).join("");
+
+  renderHoleHonors(hole, par);
+}
+
+function renderHoleHonors(hole, par) {
+  const card = document.getElementById("hole-sidegames-card");
+  const grid = document.getElementById("hole-honors-grid");
+  const showCtp = state.sideGames.ctp && par === 3;
+  const showLd = state.sideGames.longDrive && par >= 4;
+
+  if (!showCtp && !showLd) {
+    card.classList.add("hidden");
+    return;
+  }
+
+  card.classList.remove("hidden");
+  const teamOptions = state.teams
+    .map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`)
+    .join("");
+
+  const blocks = [];
+
+  if (showCtp) {
+    const current = state.honors.ctp[hole] || { teamId: "", note: "" };
+    blocks.push(`
+      <div class="honor-box">
+        <label for="select-ctp-team">Closest to the Pin (Hole ${hole} Par 3)</label>
+        <div class="honor-inputs">
+          <select id="select-ctp-team" data-honor-type="ctp">
+            <option value="">No winner yet</option>
+            ${teamOptions}
+          </select>
+          <input type="text" id="input-ctp-note" data-honor-note="ctp" maxlength="16" placeholder="e.g. 6 ft" value="${escapeHtml(current.note || "")}" />
+        </div>
+      </div>
+    `);
+  }
+
+  if (showLd) {
+    const current = state.honors.longDrive[hole] || { teamId: "", note: "" };
+    blocks.push(`
+      <div class="honor-box">
+        <label for="select-ld-team">Longest Drive (Hole ${hole} Par ${par})</label>
+        <div class="honor-inputs">
+          <select id="select-ld-team" data-honor-type="longDrive">
+            <option value="">No winner yet</option>
+            ${teamOptions}
+          </select>
+          <input type="text" id="input-ld-note" data-honor-note="longDrive" maxlength="16" placeholder="e.g. 278 yds" value="${escapeHtml(current.note || "")}" />
+        </div>
+      </div>
+    `);
+  }
+
+  grid.innerHTML = blocks.join("");
+
+  if (showCtp && state.honors.ctp[hole]?.teamId) {
+    document.getElementById("select-ctp-team").value = state.honors.ctp[hole].teamId;
+  }
+  if (showLd && state.honors.longDrive[hole]?.teamId) {
+    document.getElementById("select-ld-team").value = state.honors.longDrive[hole].teamId;
+  }
+}
+
+function stepTeamScore(teamId, delta) {
+  const hole = state.activeHole;
+  if (isHoleLocked(hole)) {
+    openPassModal();
+    return;
+  }
+  const team = state.teams.find((t) => t.id === teamId);
+  if (!team) return;
+
+  const par = state.pars[hole - 1] || 4;
+  const capMax = getHoleCap(par, state.capRule);
+  const current = team.scores[hole];
+
+  if (current === undefined || current === null) {
+    team.scores[hole] = delta > 0 ? par : Math.max(1, par - 1);
+  } else {
+    const next = current + delta;
+    if (next < 1) {
+      delete team.scores[hole];
+    } else if (capMax !== null && next > capMax) {
+      team.scores[hole] = capMax;
+      showToast(`Stroke Limit reached (${capMax}). Pick up to keep pace of play moving.`);
+    } else {
+      team.scores[hole] = Math.min(20, next);
+      if (capMax !== null && team.scores[hole] === capMax && delta > 0) {
+        showToast(`Capped at ${capMax} (${CAP_RULES[state.capRule].shortLabel}).`);
+      }
+    }
+  }
+
+  saveState();
+  renderScoreView();
+}
+
+function setQuickPar(teamId) {
+  const hole = state.activeHole;
+  if (isHoleLocked(hole)) {
+    openPassModal();
+    return;
+  }
+  const team = state.teams.find((t) => t.id === teamId);
+  if (!team) return;
+  team.scores[hole] = state.pars[hole - 1] || 4;
+  saveState();
+  renderScoreView();
+}
+
+// VIEW 2: GPS RANGEFINDER
+function ensureRangefinder() {
+  if (!rangefinder) {
+    rangefinder = new GolfRangefinder({
+      mapElId: "gps-map",
+      unit: state.unit || "yards",
+      onUpdate: renderGpsHud,
+      onDriveMeasured: (meters) => {
+        if (meters && meters > 10) {
+          const label = state.unit === "meters" ? `${Math.round(meters)} m` : `${Math.round(meters * 1.0936133)} yds`;
+          showToast(`Drive measured: ${label}`);
+        }
+      }
+    });
+    rangefinder.init(state.courseId);
+  }
+  renderGpsCourseChips();
+  renderGpsHud(rangefinder.getMetrics());
+}
+
+function renderGpsCourseChips() {
+  const wrap = document.getElementById("gps-course-chips");
+  wrap.innerHTML = COURSES.filter((c) => c.id !== "custom")
+    .map(
+      (c) => `
+      <button type="button" class="course-chip ${state.courseId === c.id ? "active" : ""}" data-gps-course="${c.id}">
+        ${escapeHtml(c.name)}
+      </button>
+    `
+    )
+    .join("");
+}
+
+function renderGpsHud(metrics) {
+  const sourcePill = document.getElementById("gps-source-pill");
+  if (metrics.source === "live") {
+    sourcePill.textContent = "LIVE GPS";
+    sourcePill.classList.add("is-live");
+  } else {
+    sourcePill.textContent = "DEMO TEE (DESK TEST)";
+    sourcePill.classList.remove("is-live");
+  }
+
+  document.getElementById("gps-front").textContent = metrics.front;
+  document.getElementById("gps-center").textContent = metrics.center;
+  document.getElementById("gps-back").textContent = metrics.back;
+  document.getElementById("gps-status-line").textContent = metrics.statusMessage;
+
+  document.querySelectorAll("[data-unit-label]").forEach((el) => {
+    el.textContent = metrics.unitLabel;
+  });
+
+  document.querySelectorAll("[data-layer]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.layer === metrics.layer);
+  });
+  document.querySelectorAll("[data-unit]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.unit === metrics.unit);
+  });
+
+  const layupBar = document.getElementById("gps-layup-bar");
+  if (metrics.hasLayup) {
+    layupBar.classList.remove("hidden");
+    document.getElementById("gps-to-layup").textContent = metrics.toLayup;
+    document.getElementById("gps-layup-pin").textContent = metrics.layupToPin;
+  } else {
+    layupBar.classList.add("hidden");
+  }
+
+  const driveBar = document.getElementById("gps-drive-bar");
+  if (metrics.driveActive) {
+    driveBar.classList.remove("hidden");
+    document.getElementById("gps-drive-dist").textContent = metrics.driveDistance;
+  } else {
+    driveBar.classList.add("hidden");
+  }
+}
+
+// VIEW 3: LEADERBOARD & 19TH HOLE
+function renderBoardView() {
+  renderTopBar();
+  const course = getCourseById(state.courseId);
+  const courseLabel = state.courseId === "custom" && state.customCourseName
+    ? state.customCourseName
+    : course.name;
+  const capLabel = CAP_RULES[state.capRule]?.shortLabel || "Double Par";
+
+  document.getElementById("board-outing-title").textContent = state.outingName;
+  document.getElementById("board-meta-line").textContent = `${courseLabel} | ${state.holesCount} Holes | Cap: ${capLabel}`;
+  document.getElementById("board-format-badge").textContent = FORMAT_LABELS[state.format] || "Party Scramble";
+
+  const { rows, skins } = computeLeaderboard(state);
+
+  const tbody = document.getElementById("leaderboard-tbody");
+  tbody.innerHTML = rows
+    .map((r) => {
+      const toParCls =
+        r.toPar === null ? "score-even" : r.toPar < 0 ? "score-under" : r.toPar > 0 ? "score-over" : "score-even";
+      return `
+        <tr>
+          <td><strong>${escapeHtml(r.rank)}</strong></td>
+          <td>
+            <strong>${escapeHtml(r.name)}</strong>
+            ${r.members ? `<div class="team-members">${escapeHtml(r.members)}</div>` : ""}
+          </td>
+          <td class="num">${r.holesPlayed || "-"}</td>
+          <td class="num">${r.holesPlayed ? r.gross : "-"}</td>
+          <td class="num ${toParCls}">${formatToPar(r.toPar)}</td>
+          <td class="num">${state.sideGames.skins ? r.skins : "-"}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  // Side games & honors summary
+  const carryLabel = document.getElementById("board-skins-carry");
+  carryLabel.textContent = state.sideGames.skins
+    ? skins.carryPool > 0
+      ? `${skins.carryPool} Skin${skins.carryPool === 1 ? "" : "s"} Carrying Over`
+      : "Skins Active"
+    : "Skins Off";
+
+  const honorsSummary = document.getElementById("board-honors-summary");
+  const honorItems = [];
+
+  Object.entries(state.honors.ctp || {}).forEach(([h, entry]) => {
+    if (entry && entry.teamId) {
+      const team = state.teams.find((t) => t.id === entry.teamId);
+      if (team) {
+        honorItems.push(
+          `<div class="honors-recap-item"><span><strong>Hole ${h} Closest to Pin</strong></span><span>${escapeHtml(team.name)}${entry.note ? ` (${escapeHtml(entry.note)})` : ""}</span></div>`
+        );
+      }
+    }
+  });
+
+  Object.entries(state.honors.longDrive || {}).forEach(([h, entry]) => {
+    if (entry && entry.teamId) {
+      const team = state.teams.find((t) => t.id === entry.teamId);
+      if (team) {
+        honorItems.push(
+          `<div class="honors-recap-item"><span><strong>Hole ${h} Longest Drive</strong></span><span>${escapeHtml(team.name)}${entry.note ? ` (${escapeHtml(entry.note)})` : ""}</span></div>`
+        );
+      }
+    }
+  });
+
+  if (honorItems.length === 0) {
+    honorsSummary.innerHTML = `<p class="muted-copy">No Closest to the Pin or Longest Drive honors recorded yet. Log them right on each hole scorecard.</p>`;
+  } else {
+    honorsSummary.innerHTML = honorItems.join("");
+  }
+
+  // Full 19th-Hole hole-by-hole table
+  const table = document.getElementById("full-scorecard-table");
+  const holesArr = Array.from({ length: state.holesCount }, (_, i) => i + 1);
+  const totalPar = holesArr.reduce((acc, h) => acc + (state.pars[h - 1] || 4), 0);
+
+  let html = `<thead><tr><th class="sticky-col">Hole</th>`;
+  holesArr.forEach((h) => {
+    html += `<th>${h}</th>`;
+  });
+  html += `<th>TOT</th></tr></thead><tbody>`;
+
+  html += `<tr class="par-row"><td class="sticky-col">Par</td>`;
+  holesArr.forEach((h) => {
+    html += `<td>${state.pars[h - 1] || 4}</td>`;
+  });
+  html += `<td>${totalPar}</td></tr>`;
+
+  state.teams.forEach((team) => {
+    let total = 0;
+    let played = 0;
+    html += `<tr><td class="sticky-col">${escapeHtml(team.name)}</td>`;
+    holesArr.forEach((h) => {
+      const par = state.pars[h - 1] || 4;
+      const ev = evaluateHoleScore(team.scores[h], par, state.capRule);
+      if (!ev.entered) {
+        html += `<td>-</td>`;
+      } else {
+        total += ev.effective;
+        played += 1;
+        const cls = ev.capped ? "cell-capped" : ev.effective < par ? "cell-under" : "";
+        html += `<td class="${cls}" title="${ev.capped ? "Capped at stroke limit" : ""}">${ev.effective}</td>`;
+      }
+    });
+    html += `<td><strong>${played ? total : "-"}</strong></td></tr>`;
+  });
+
+  html += `</tbody>`;
+  table.innerHTML = html;
+}
+
+// VIEW 4: OUTING SETUP & 1ST-TEE QR
+function buildShareUrl(includeScores) {
+  const encoded = encodeOutingSharePayload(state, includeScores);
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const safeBase = base.startsWith("http") ? base : "https://strokelimitgolf.com/";
+  return `${safeBase}?join=${encoded}`;
+}
+
+function renderQrCode() {
+  const includeScores = document.getElementById("chk-qr-include-scores").checked;
+  const container = document.getElementById("qr-svg-container");
+  const meta = document.getElementById("qr-meta-caption");
+  try {
+    const shareUrl = buildShareUrl(includeScores);
+    const rendered = renderQrSvg(shareUrl, { darkColor: "#0B3D2E", lightColor: "#FFFFFF" });
+    container.innerHTML = rendered.svg;
+    meta.textContent = `QR Version ${rendered.version} (${shareUrl.length} chars) | ${includeScores ? "Setup + Scores" : "1st-Tee Setup"}`;
+  } catch {
+    // Fallback to setup-only if scores payload exceeds QR Version 14
+    const fallbackUrl = buildShareUrl(false);
+    const rendered = renderQrSvg(fallbackUrl, { darkColor: "#0B3D2E", lightColor: "#FFFFFF" });
+    container.innerHTML = rendered.svg;
+    meta.textContent = "Large score payload: showing 1st-Tee Setup QR. Use Copy Join Link for full score sync.";
+  }
+}
+
+function renderOutingView() {
+  renderTopBar();
+
+  document.getElementById("input-outing-name").value = state.outingName;
+
+  const courseSelect = document.getElementById("select-course");
+  courseSelect.innerHTML = COURSES.map(
+    (c) => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.city)})</option>`
+  ).join("");
+  courseSelect.value = state.courseId;
+
+  const customWrap = document.getElementById("custom-course-name-wrap");
+  customWrap.classList.toggle("hidden", state.courseId !== "custom");
+  document.getElementById("input-custom-course").value = state.customCourseName || "";
+
+  document.getElementById("select-holes-count").value = String(state.holesCount);
+
+  const startSelect = document.getElementById("select-starting-hole");
+  startSelect.innerHTML = Array.from({ length: state.holesCount }, (_, i) => {
+    const h = i + 1;
+    return `<option value="${h}">Hole ${h}${h === 1 ? " (Standard)" : " (Shotgun)"}</option>`;
+  }).join("");
+  startSelect.value = String(Math.min(state.startingHole, state.holesCount));
+
+  document.getElementById("select-format").value = state.format;
+  document.getElementById("select-cap-rule").value = state.capRule;
+  document.getElementById("cap-rule-help").textContent = CAP_RULES[state.capRule]?.description || "";
+
+  document.getElementById("chk-sg-skins").checked = Boolean(state.sideGames.skins);
+  document.getElementById("chk-sg-carry").checked = Boolean(state.sideGames.skinsCarryOver);
+  document.getElementById("chk-sg-carry").disabled = !state.sideGames.skins;
+  document.getElementById("chk-sg-ctp").checked = Boolean(state.sideGames.ctp);
+  document.getElementById("chk-sg-ld").checked = Boolean(state.sideGames.longDrive);
+
+  const teamsList = document.getElementById("teams-editor-list");
+  teamsList.innerHTML = state.teams
+    .map(
+      (team, idx) => `
+      <div class="team-edit-row" data-team-row="${team.id}">
+        <div class="team-edit-fields">
+          <input type="text" data-edit-team-name="${team.id}" maxlength="32" value="${escapeHtml(team.name)}" placeholder="Team / Player ${idx + 1}" />
+          <input type="text" data-edit-team-members="${team.id}" maxlength="40" value="${escapeHtml(team.members || "")}" placeholder="Golfers (e.g. Matt / Mike)" />
+        </div>
+        ${state.teams.length > 1 ? `<button type="button" class="btn-remove-team" data-remove-team="${team.id}" aria-label="Remove ${escapeHtml(team.name)}">&times;</button>` : ""}
+      </div>
+    `
+    )
+    .join("");
+
+  renderQrCode();
+}
+
+// VIEW 5: PRO SHOP (COMING SOON)
+function renderShopView() {
+  renderTopBar();
+  const isSeason = state.passUnlocked && state.passTier === "season";
+  const perkEl = document.getElementById("proshop-member-perk");
+  const viewPassBtn = document.getElementById("btn-shop-view-pass");
+
+  if (isSeason) {
+    perkEl.textContent = "Season Pass Active: Your 15% Pro Shop Discount Is Ready";
+    perkEl.classList.add("is-active");
+    viewPassBtn.classList.add("hidden");
+  } else {
+    perkEl.textContent = "Season Pass Perk: 15% Off Every Apparel Drop";
+    perkEl.classList.remove("is-active");
+    viewPassBtn.classList.remove("hidden");
+  }
+
+  const saved = loadProShopWaitlist();
+  const form = document.getElementById("proshop-waitlist-form");
+  const feedback = document.getElementById("proshop-waitlist-feedback");
+  const confirmed = document.getElementById("proshop-waitlist-confirmed");
+  const emailNote = document.getElementById("proshop-confirmed-email");
+
+  feedback.textContent = "";
+  if (saved && saved.email) {
+    form.classList.add("hidden");
+    confirmed.classList.remove("hidden");
+    emailNote.textContent = `Registered email: ${saved.email}`;
+  } else {
+    form.classList.remove("hidden");
+    confirmed.classList.add("hidden");
+  }
+}
+
+// PASS MODAL
+function openPassModal() {
+  const modal = document.getElementById("pass-modal");
+  modal.classList.remove("hidden");
+  document.getElementById("code-feedback").textContent = "";
+  document.getElementById("code-feedback").classList.remove("is-ok");
+  document.getElementById("input-unlock-code").value = "";
+
+  document.getElementById("btn-checkout-outing").href = CHECKOUT_OUTING_URL;
+  document.getElementById("btn-checkout-season").href = CHECKOUT_SEASON_URL;
+  document.getElementById("btn-upgrade-season-link").href = CHECKOUT_SEASON_URL;
+
+  const isSeason = state.passUnlocked && state.passTier === "season";
+  document.getElementById("pass-unlocked-title").textContent = isSeason
+    ? "Season Pass Active"
+    : "Single Outing Pass Active";
+  document.getElementById("pass-unlocked-desc").textContent = isSeason
+    ? "Unlimited rounds, all 18 holes, QR joins, 19th-Hole PNG exports, and 15% off Stroke Limit Pro Shop drops are active on this device."
+    : "All 18 holes, QR joins, and 19th-Hole PNG exports are unlocked for this outing on this device and any phone joining your QR link.";
+  document.getElementById("pass-upgrade-season-wrap").classList.toggle("hidden", !state.passUnlocked || isSeason);
+
+  document.getElementById("pass-unlocked-box").classList.toggle("hidden", !state.passUnlocked);
+  document.getElementById("pass-checkout-box").classList.toggle("hidden", state.passUnlocked);
+}
+
+function closePassModal() {
+  document.getElementById("pass-modal").classList.add("hidden");
+}
+
+function openParModal() {
+  const hole = state.activeHole;
+  const par = state.pars[hole - 1] || 4;
+  document.getElementById("par-modal-hole").textContent = String(hole);
+  document.querySelectorAll("[data-set-par]").forEach((btn) => {
+    btn.classList.toggle("active", Number(btn.dataset.setPar) === par);
+  });
+  document.getElementById("par-modal").classList.remove("hidden");
+}
+
+function closeParModal() {
+  document.getElementById("par-modal").classList.add("hidden");
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function bindEvents() {
+  // Bottom nav tabs
+  document.querySelectorAll(".nav-tab").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.nav));
+  });
+
+  // Topbar quick actions
+  document.getElementById("btn-open-qr").addEventListener("click", () => switchView("outing"));
+  document.getElementById("btn-pass-pill").addEventListener("click", openPassModal);
+
+  // Hole navigation
+  document.getElementById("btn-prev-hole").addEventListener("click", () => {
+    state.activeHole = state.activeHole > 1 ? state.activeHole - 1 : state.holesCount;
+    saveState();
+    renderScoreView();
+  });
+  document.getElementById("btn-next-hole").addEventListener("click", () => {
+    state.activeHole = state.activeHole < state.holesCount ? state.activeHole + 1 : 1;
+    saveState();
+    renderScoreView();
+  });
+
+  document.getElementById("hole-selector-strip").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-select-hole]");
+    if (!btn) return;
+    state.activeHole = Number(btn.dataset.selectHole);
+    saveState();
+    renderScoreView();
+  });
+
+  // Lock card actions
+  document.getElementById("btn-unlock-from-hole").addEventListener("click", openPassModal);
+  document.getElementById("btn-back-to-hole-1").addEventListener("click", () => {
+    state.activeHole = 1;
+    saveState();
+    renderScoreView();
+  });
+
+  // Scorecard score clicks (event delegation)
+  document.getElementById("team-score-list").addEventListener("click", (e) => {
+    const stepBtn = e.target.closest("[data-step-team]");
+    if (stepBtn) {
+      stepTeamScore(stepBtn.dataset.stepTeam, Number(stepBtn.dataset.delta));
+      return;
+    }
+    const parBtn = e.target.closest("[data-quick-par]");
+    if (parBtn) {
+      setQuickPar(parBtn.dataset.quickPar);
+    }
+  });
+
+  // Hole honors inputs
+  document.getElementById("hole-honors-grid").addEventListener("change", (e) => {
+    const sel = e.target.closest("[data-honor-type]");
+    if (!sel) return;
+    const type = sel.dataset.honorType;
+    const hole = state.activeHole;
+    const existing = state.honors[type][hole] || { teamId: "", note: "" };
+    state.honors[type][hole] = { ...existing, teamId: sel.value };
+    saveState();
+  });
+
+  document.getElementById("hole-honors-grid").addEventListener("input", (e) => {
+    const inp = e.target.closest("[data-honor-note]");
+    if (!inp) return;
+    const type = inp.dataset.honorNote;
+    const hole = state.activeHole;
+    const existing = state.honors[type][hole] || { teamId: "", note: "" };
+    state.honors[type][hole] = { ...existing, note: inp.value.trim() };
+    saveState();
+  });
+
+  document.getElementById("btn-jump-gps").addEventListener("click", () => switchView("gps"));
+  document.getElementById("btn-edit-hole-par").addEventListener("click", openParModal);
+
+  // Par modal
+  document.getElementById("btn-close-par-modal").addEventListener("click", closeParModal);
+  document.querySelectorAll("[data-set-par]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const newPar = Number(btn.dataset.setPar);
+      state.pars[state.activeHole - 1] = newPar;
+      saveState();
+      closeParModal();
+      renderScoreView();
+      showToast(`Hole ${state.activeHole} set to Par ${newPar}.`);
+    });
+  });
+
+  // GPS controls
+  document.querySelectorAll("[data-layer]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      ensureRangefinder();
+      rangefinder.setTileLayer(btn.dataset.layer);
+    });
+  });
+
+  document.querySelectorAll("[data-unit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.unit = btn.dataset.unit;
+      saveState();
+      ensureRangefinder();
+      rangefinder.setUnit(state.unit);
+    });
+  });
+
+  document.getElementById("btn-locate-me").addEventListener("click", () => {
+    ensureRangefinder();
+    rangefinder.startLiveGps();
+  });
+
+  document.getElementById("btn-demo-tee").addEventListener("click", () => {
+    ensureRangefinder();
+    rangefinder.loadCourse(state.courseId, true);
+  });
+
+  document.getElementById("btn-layup-mode").addEventListener("click", () => {
+    ensureRangefinder();
+    rangefinder.setTapMode("layup");
+  });
+
+  document.getElementById("btn-clear-layup").addEventListener("click", () => {
+    if (rangefinder) rangefinder.clearLayup(true);
+  });
+
+  document.getElementById("btn-measure-drive").addEventListener("click", () => {
+    ensureRangefinder();
+    const m = rangefinder.getMetrics();
+    if (m.driveActive && m.source === "live") {
+      rangefinder.measureCurrentDrive();
+    } else {
+      rangefinder.markDriveTee();
+    }
+  });
+
+  document.getElementById("btn-reset-drive").addEventListener("click", () => {
+    if (rangefinder) rangefinder.clearDrive(true);
+  });
+
+  document.getElementById("btn-log-drive").addEventListener("click", () => {
+    if (!rangefinder) return;
+    const metrics = rangefinder.getMetrics();
+    if (!metrics.driveActive || metrics.driveDistance === "--") return;
+    const hole = state.activeHole;
+    const distText = `${metrics.driveDistance} ${metrics.unitLabel}`;
+    const existing = state.honors.longDrive[hole] || { teamId: state.teams[0]?.id || "", note: "" };
+    state.honors.longDrive[hole] = {
+      teamId: existing.teamId || state.teams[0]?.id || "",
+      note: distText
+    };
+    saveState();
+    showToast(`Logged ${distText} to Hole ${hole} Longest Drive.`);
+  });
+
+  document.getElementById("gps-course-chips").addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-gps-course]");
+    if (!chip) return;
+    const courseId = chip.dataset.gpsCourse;
+    state.courseId = courseId;
+    const course = getCourseById(courseId);
+    state.pars = course.holes.map((h) => h.par);
+    saveState();
+    ensureRangefinder();
+    rangefinder.loadCourse(courseId, true);
+    renderGpsCourseChips();
+    showToast(`Loaded ${course.name} Demo Tee.`);
+  });
+
+  // Leaderboard & 19th-Hole Export
+  document.getElementById("btn-copy-recap").addEventListener("click", async () => {
+    const text = buildTextSummary(state);
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("19th-Hole scorecard recap copied.");
+    } catch {
+      window.prompt("Copy your 19th-Hole recap:", text);
+    }
+  });
+
+  document.getElementById("btn-print-card").addEventListener("click", () => {
+    window.print();
+  });
+
+  document.getElementById("btn-download-png").addEventListener("click", () => {
+    if (!state.passUnlocked) {
+      openPassModal();
+      showToast("Unlock the $9.99 Outing Pass or $29/yr Season Pass to export the 19th-Hole PNG card.");
+      return;
+    }
+    const dataUrl = exportScorecardPng(state);
+    const link = document.createElement("a");
+    const slug = (state.outingName || "stroke-limit-golf").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    link.download = `${slug}-scorecard.png`;
+    link.href = dataUrl;
+    link.click();
+    showToast("19th-Hole scorecard PNG saved.");
+  });
+
+  // Outing Setup & QR
+  document.getElementById("chk-qr-include-scores").addEventListener("change", renderQrCode);
+
+  document.getElementById("btn-copy-join-link").addEventListener("click", async () => {
+    const includeScores = document.getElementById("chk-qr-include-scores").checked;
+    const url = buildShareUrl(includeScores);
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast("Outing join link copied. Text it to your group.");
+    } catch {
+      window.prompt("Copy outing join link:", url);
+    }
+  });
+
+  document.getElementById("btn-import-link").addEventListener("click", () => {
+    const raw = window.prompt("Paste an outing join link or sync code from another cart:");
+    if (!raw) return;
+    try {
+      let token = raw.trim();
+      if (token.includes("join=")) {
+        const parsedUrl = new URL(token);
+        token = parsedUrl.searchParams.get("join") || "";
+      }
+      const imported = decodeOutingSharePayload(token);
+      const keepPass = state.passUnlocked;
+      const keepTier = state.passTier;
+      state = imported;
+      if (keepPass) {
+        state.passUnlocked = true;
+        state.passTier = keepTier === "season" ? "season" : (state.passTier || keepTier || "outing");
+      }
+      saveState();
+      renderOutingView();
+      showToast(`Synced "${state.outingName}" (${state.teams.length} groups).`);
+    } catch {
+      showToast("Could not read that sync link. Double-check the full link.");
+    }
+  });
+
+  document.getElementById("input-outing-name").addEventListener("input", (e) => {
+    state.outingName = e.target.value.trim() || "Saturday Morning Scramble";
+    saveState();
+    renderTopBar();
+    renderQrCode();
+  });
+
+  document.getElementById("select-course").addEventListener("change", (e) => {
+    state.courseId = e.target.value;
+    const course = getCourseById(state.courseId);
+    state.pars = course.holes.map((h) => h.par);
+    saveState();
+    if (rangefinder) rangefinder.loadCourse(state.courseId, true);
+    renderOutingView();
+  });
+
+  document.getElementById("input-custom-course").addEventListener("input", (e) => {
+    state.customCourseName = e.target.value.trim();
+    saveState();
+  });
+
+  document.getElementById("select-holes-count").addEventListener("change", (e) => {
+    state.holesCount = Number(e.target.value) === 9 ? 9 : 18;
+    if (state.activeHole > state.holesCount) state.activeHole = 1;
+    if (state.startingHole > state.holesCount) state.startingHole = 1;
+    saveState();
+    renderOutingView();
+  });
+
+  document.getElementById("select-starting-hole").addEventListener("change", (e) => {
+    state.startingHole = Number(e.target.value) || 1;
+    state.activeHole = state.startingHole;
+    saveState();
+    renderQrCode();
+  });
+
+  document.getElementById("select-format").addEventListener("change", (e) => {
+    state.format = e.target.value;
+    saveState();
+    renderQrCode();
+  });
+
+  document.getElementById("select-cap-rule").addEventListener("change", (e) => {
+    state.capRule = e.target.value;
+    document.getElementById("cap-rule-help").textContent = CAP_RULES[state.capRule]?.description || "";
+    saveState();
+    renderQrCode();
+  });
+
+  document.getElementById("chk-sg-skins").addEventListener("change", (e) => {
+    state.sideGames.skins = e.target.checked;
+    document.getElementById("chk-sg-carry").disabled = !state.sideGames.skins;
+    saveState();
+    renderQrCode();
+  });
+
+  document.getElementById("chk-sg-carry").addEventListener("change", (e) => {
+    state.sideGames.skinsCarryOver = e.target.checked;
+    saveState();
+    renderQrCode();
+  });
+
+  document.getElementById("chk-sg-ctp").addEventListener("change", (e) => {
+    state.sideGames.ctp = e.target.checked;
+    saveState();
+    renderQrCode();
+  });
+
+  document.getElementById("chk-sg-ld").addEventListener("change", (e) => {
+    state.sideGames.longDrive = e.target.checked;
+    saveState();
+    renderQrCode();
+  });
+
+  document.getElementById("btn-add-team").addEventListener("click", () => {
+    if (state.teams.length >= 12) {
+      showToast("Maximum 12 groups per outing.");
+      return;
+    }
+    const nextNum = state.teams.length + 1;
+    state.teams.push({
+      id: `t${Date.now().toString(36)}`,
+      name: `Group ${String.fromCharCode(64 + Math.min(26, nextNum))} (Cart ${nextNum})`,
+      members: "",
+      scores: {}
+    });
+    saveState();
+    renderOutingView();
+  });
+
+  document.getElementById("teams-editor-list").addEventListener("input", (e) => {
+    const nameInput = e.target.closest("[data-edit-team-name]");
+    if (nameInput) {
+      const team = state.teams.find((t) => t.id === nameInput.dataset.editTeamName);
+      if (team) {
+        team.name = nameInput.value;
+        saveState();
+        renderQrCode();
+      }
+      return;
+    }
+    const memInput = e.target.closest("[data-edit-team-members]");
+    if (memInput) {
+      const team = state.teams.find((t) => t.id === memInput.dataset.editTeamMembers);
+      if (team) {
+        team.members = memInput.value;
+        saveState();
+        renderQrCode();
+      }
+    }
+  });
+
+  document.getElementById("teams-editor-list").addEventListener("click", (e) => {
+    const rmBtn = e.target.closest("[data-remove-team]");
+    if (!rmBtn || state.teams.length <= 1) return;
+    const id = rmBtn.dataset.removeTeam;
+    state.teams = state.teams.filter((t) => t.id !== id);
+    saveState();
+    renderOutingView();
+  });
+
+  document.getElementById("btn-clear-scores").addEventListener("click", () => {
+    if (!window.confirm("Clear all hole scores and honors while keeping your groups?")) return;
+    state.teams.forEach((t) => {
+      t.scores = {};
+    });
+    state.honors = { ctp: {}, longDrive: {} };
+    state.activeHole = state.startingHole || 1;
+    saveState();
+    renderOutingView();
+    showToast("Scores cleared. Ready for Hole 1.");
+  });
+
+  document.getElementById("btn-reset-outing").addEventListener("click", () => {
+    if (!window.confirm("Reset the entire outing back to default teams and settings?")) return;
+    const keepPass = state.passUnlocked;
+    const keepTier = state.passTier;
+    state = createDefaultOuting();
+    state.passUnlocked = keepPass;
+    state.passTier = keepTier;
+    saveState();
+    renderOutingView();
+    showToast("Outing reset to fresh defaults.");
+  });
+
+  // Pro Shop waitlist & perk actions
+  document.getElementById("btn-shop-view-pass").addEventListener("click", openPassModal);
+
+  document.getElementById("proshop-waitlist-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const emailInput = document.getElementById("proshop-email-input");
+    const submitBtn = document.getElementById("proshop-submit-btn");
+    const feedback = document.getElementById("proshop-waitlist-feedback");
+    const email = emailInput.value.trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      feedback.textContent = "Enter a valid email address to claim your 15% early access code.";
+      emailInput.focus();
+      return;
+    }
+
+    feedback.textContent = "";
+    submitBtn.disabled = true;
+
+    const entry = {
+      email,
+      source: "stroke_limit_pro_shop_drop_1",
+      passTier: state.passUnlocked ? (state.passTier || "outing") : "free",
+      joinedAt: new Date().toISOString()
+    };
+
+    if (PROSHOP_WEBHOOK_URL) {
+      fetch(PROSHOP_WEBHOOK_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(entry)
+      }).catch(() => {
+        // Local persistence still confirms waitlist signup cleanly
+      });
+    }
+
+    saveProShopWaitlist(entry);
+    submitBtn.disabled = false;
+    emailInput.value = "";
+    renderShopView();
+    showToast("You are on the Drop #1 list. Watch your inbox for your 15% early access code.");
+  });
+
+  // Pass modal events
+  document.getElementById("btn-close-pass-modal").addEventListener("click", closePassModal);
+  document.getElementById("pass-modal").addEventListener("click", (e) => {
+    if (e.target.id === "pass-modal") closePassModal();
+  });
+  document.getElementById("par-modal").addEventListener("click", (e) => {
+    if (e.target.id === "par-modal") closeParModal();
+  });
+
+  document.getElementById("form-unlock-code").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = document.getElementById("input-unlock-code");
+    const feedback = document.getElementById("code-feedback");
+    const normalized = input.value.trim().toUpperCase().replace(/\s+/g, "");
+    const matchedTier = VALID_PASS_CODES[normalized];
+
+    if (matchedTier) {
+      applyPassUnlock(matchedTier);
+      feedback.textContent =
+        matchedTier === "season"
+          ? "Season Pass unlocked. Unlimited rounds and 15% Pro Shop perks active."
+          : "Single Outing Pass unlocked for your group.";
+      feedback.classList.add("is-ok");
+      renderTopBar();
+      setTimeout(() => {
+        closePassModal();
+        if (activeView === "score") renderScoreView();
+        if (activeView === "board") renderBoardView();
+        if (activeView === "outing") renderOutingView();
+        if (activeView === "shop") renderShopView();
+      }, 650);
+    } else {
+      feedback.classList.remove("is-ok");
+      feedback.textContent = "Code not recognized. Check your confirmation email or pick a pass above.";
+    }
+  });
+}
+
+// Boot
+handleIncomingUrlParams();
+bindEvents();
+renderScoreView();
