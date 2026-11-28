@@ -115,16 +115,16 @@ button, input, select {
 }
 
 .home-hero-crest {
-  width: 112px;
-  height: 112px;
-  border-radius: 22px;
-  border: 2px solid rgba(212, 168, 67, 0.72);
+  width: 148px;
+  height: 148px;
+  border-radius: 26px;
+  border: 2.5px solid rgba(212, 168, 67, 0.78);
   background: #072A1F;
-  padding: 8px;
-  margin: 0 auto 14px auto;
+  padding: 10px;
+  margin: 0 auto 16px auto;
   display: grid;
   place-items: center;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
 }
 
 .home-hero-crest img {

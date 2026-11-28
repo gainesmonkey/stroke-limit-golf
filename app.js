@@ -246,6 +246,7 @@ function applyPassUnlock(tier = "outing", meta = {}) {
   } else if (state.passTier !== "season") {
     state.passTier = tier === "tournament" ? "tournament" : "outing";
   }
+  renderVoucherPreview();
   if (tier === "tournament") {
     state.tournamentCode = meta.code || state.tournamentCode || "TOURNAMENT";
     state.tournamentLabel = meta.label || state.tournamentLabel || "Tournament Guest Pass";
@@ -1509,7 +1510,18 @@ function renderVoucherPreview() {
   if (noteEl) noteEl.textContent = `"${data.note}"`;
   if (unlockLabelEl) unlockLabelEl.textContent = data.unlockLabel;
   if (unlockCopyEl) unlockCopyEl.textContent = data.unlockCopy;
-  if (buyBtn) buyBtn.href = CHECKOUT_SEASON_URL;
+  if (buyBtn) {
+    buyBtn.href = CHECKOUT_SEASON_URL;
+    buyBtn.textContent = state.passUnlocked
+      ? "Buy Another $39/yr Gift Pass"
+      : "Buy $39/yr Founding Pass to Unlock Print & PNG";
+  }
+  const dlBtn = document.getElementById("btn-download-voucher-png");
+  const prBtn = document.getElementById("btn-print-voucher");
+  const lockNote = document.getElementById("voucher-lock-note");
+  if (dlBtn) dlBtn.classList.toggle("hidden", !state.passUnlocked);
+  if (prBtn) prBtn.classList.toggle("hidden", !state.passUnlocked);
+  if (lockNote) lockNote.classList.toggle("hidden", Boolean(state.passUnlocked));
 }
 
 function wrapCanvasText(ctx, text, maxWidth) {
@@ -2237,6 +2249,11 @@ function bindEvents() {
   });
 
   document.getElementById("btn-download-voucher-png").addEventListener("click", () => {
+    if (!state.passUnlocked) {
+      showToast("Purchase a pass first to unlock voucher PNG download.");
+      openPassModal();
+      return;
+    }
     const dataUrl = exportVoucherPng();
     const link = document.createElement("a");
     const slug = (document.getElementById("input-voucher-to")?.value || "golfer")
@@ -2250,6 +2267,11 @@ function bindEvents() {
   });
 
   document.getElementById("btn-print-voucher").addEventListener("click", () => {
+    if (!state.passUnlocked) {
+      showToast("Purchase a pass first to unlock voucher printing.");
+      openPassModal();
+      return;
+    }
     document.body.classList.add("printing-voucher");
     const cleanup = () => {
       document.body.classList.remove("printing-voucher");

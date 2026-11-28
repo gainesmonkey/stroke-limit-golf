@@ -838,7 +838,10 @@
               <span class="voucher-eyebrow">CHRISTMAS FOUNDING GOLFER GIFT VOUCHER</span>
               <span class="voucher-rate-pill">$39/yr Founding Rate (Reg. $49/yr)</span>
             </div>
-            <div class="voucher-brand-line">Stroke Limit Golf</div>
+            <div class="voucher-brand-line" style="display:flex;align-items:center;gap:12px;">
+              <img src="./logo-light.png" alt="Stroke Limit Golf" width="58" height="58" style="width:58px;height:58px;object-fit:contain;flex-shrink:0;border-radius:10px;border:1.5px solid rgba(212,168,67,0.55);background:#072A1F;padding:4px;" />
+              <span>Stroke Limit Golf</span>
+            </div>
             <div class="voucher-pass-line">2027 Season Pass &middot; Unlimited Rounds + 15% Off Pro Shop</div>
 
             <div class="voucher-meta-grid">
@@ -867,10 +870,11 @@
         </div>
 
         <div class="voucher-actions no-print">
-          <button type="button" class="btn btn-primary" id="btn-download-voucher-png">Download Voucher PNG</button>
-          <button type="button" class="btn btn-outline" id="btn-print-voucher">Print / Save PDF</button>
-          <a id="btn-voucher-buy-pass" class="btn btn-gold" href="#" target="_blank" rel="noopener">Buy $39/yr Founding Pass</a>
+          <button type="button" class="btn btn-primary hidden" id="btn-download-voucher-png">Download Voucher PNG</button>
+          <button type="button" class="btn btn-outline hidden" id="btn-print-voucher">Print / Save PDF</button>
+          <a id="btn-voucher-buy-pass" class="btn btn-gold" href="#" target="_blank" rel="noopener">Buy $39/yr Founding Pass to Unlock Print &amp; PNG</a>
         </div>
+        <p class="muted-copy no-print" id="voucher-lock-note" style="margin-top:8px;font-size:0.85rem;">Preview only. Complete checkout to unlock instant PNG download and print-ready PDF.</p>
       </div>
 
       <div class="card proshop-waitlist-card no-print">
