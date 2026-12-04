@@ -1334,27 +1334,54 @@
       </div>
 
       <div id="mully-advice-panel" class="mully-panel">
-        <div id="mully-chat-log" class="mully-chat-log" aria-live="polite"></div>
-
-        <div class="mully-chips" id="mully-chips" role="group" aria-label="Quick topics for Mully">
-          <button type="button" class="mully-chip" data-mully-prompt="Bad Golf Advice">Bad Golf Advice</button>
-          <button type="button" class="mully-chip" data-mully-prompt="Bad Life Advice">Bad Life Advice</button>
-          <button type="button" class="mully-chip" data-mully-prompt="Roast My Game">Roast My Game</button>
-          <button type="button" class="mully-chip" data-mully-prompt="Golf Joke">Golf Joke</button>
-          <button type="button" class="mully-chip" data-mully-prompt="App Help">App Help</button>
+        <div class="mully-mode-tabs" id="mully-mode-tabs" role="tablist" aria-label="Mully mode">
+          <button type="button" class="mully-tab-btn active" role="tab" aria-selected="true" data-mully-tab="chat">Chat</button>
+          <button type="button" class="mully-tab-btn" role="tab" aria-selected="false" data-mully-tab="rulebook">Rulebook</button>
         </div>
 
-        <form id="mully-chat-form" class="mully-chat-form">
-          <input
-            type="text"
-            id="mully-chat-input"
-            class="mully-chat-input"
-            placeholder="Ask Mully anything..."
-            maxlength="180"
-            autocomplete="off"
-          />
-          <button type="submit" class="btn btn-gold mully-send-btn" id="btn-mully-send">Ask</button>
-        </form>
+        <div id="mully-chat-subpanel" class="mully-subpanel">
+          <div id="mully-chat-log" class="mully-chat-log" aria-live="polite"></div>
+
+          <div class="mully-chips" id="mully-chips" role="group" aria-label="Quick topics for Mully">
+            <button type="button" class="mully-chip mully-chip-rulebook" data-mully-open-tab="rulebook">Rulebook</button>
+            <button type="button" class="mully-chip" data-mully-prompt="App Help">App Help</button>
+            <button type="button" class="mully-chip" data-mully-prompt="Bad Golf Advice">Bad Golf Advice</button>
+            <button type="button" class="mully-chip" data-mully-prompt="Bad Life Advice">Bad Life Advice</button>
+            <button type="button" class="mully-chip" data-mully-prompt="Roast My Game">Roast My Game</button>
+            <button type="button" class="mully-chip" data-mully-prompt="Golf Joke">Golf Joke</button>
+          </div>
+
+          <form id="mully-chat-form" class="mully-chat-form">
+            <input
+              type="text"
+              id="mully-chat-input"
+              class="mully-chat-input"
+              placeholder="Ask Mully rules, app help, or advice..."
+              maxlength="180"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn btn-gold mully-send-btn" id="btn-mully-send">Ask</button>
+          </form>
+        </div>
+
+        <div id="mully-rulebook-subpanel" class="mully-subpanel hidden">
+          <div class="mully-rule-search-wrap">
+            <input
+              type="search"
+              id="mully-rule-search"
+              class="mully-rule-search-input"
+              placeholder="Search rules: OB, water, cart path, lost ball, gimme..."
+              autocomplete="off"
+              aria-label="Search on-course golf rules"
+            />
+            <button type="button" id="btn-mully-rule-clear" class="mully-rule-clear-btn hidden" aria-label="Clear rule search">&times;</button>
+          </div>
+          <div class="mully-rule-meta">
+            <span id="mully-rule-count">24 on-course rules</span>
+            <span class="mully-rule-meta-hint">USGA &amp; SLG Quick Reference</span>
+          </div>
+          <div id="mully-rule-list" class="mully-rule-list" aria-live="polite"></div>
+        </div>
 
         <div class="mully-footer-row">
           <button type="button" class="mully-tour-link" id="btn-mully-show-tour">Replay 3-Step Tour</button>

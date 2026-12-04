@@ -3164,6 +3164,170 @@ button, input, select {
   cursor: pointer;
 }
 
+/* Mully Mode Tabs & On-Course Rulebook */
+.mully-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: #ece8de;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+
+.mully-tab-btn {
+  border: none;
+  background: transparent;
+  color: #2c3e35;
+  font-size: 0.84rem;
+  font-weight: 800;
+  padding: 7px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mully-tab-btn.active {
+  background: #0f3d2e;
+  color: #f7f5f0;
+  box-shadow: 0 2px 6px rgba(15, 61, 46, 0.22);
+}
+
+.mully-chip-rulebook {
+  background: rgba(212, 175, 55, 0.22);
+  border-color: #d4af37;
+  color: #0f3d2e;
+}
+
+.mully-rule-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.mully-rule-search-input {
+  width: 100%;
+  padding: 9px 32px 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 61, 46, 0.26);
+  background: #ffffff;
+  color: #0f3d2e;
+  font-size: 0.88rem;
+}
+
+.mully-rule-search-input:focus {
+  outline: 2px solid rgba(212, 175, 55, 0.55);
+  border-color: #0f3d2e;
+}
+
+.mully-rule-clear-btn {
+  position: absolute;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: none;
+  background: #e5e0d5;
+  color: #0f3d2e;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mully-rule-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #4f5e56;
+  margin-bottom: 8px;
+  padding: 0 2px;
+}
+
+.mully-rule-meta-hint {
+  opacity: 0.85;
+}
+
+.mully-rule-list {
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 2px 4px;
+}
+
+.mully-rule-card {
+  background: #f7f5f0;
+  border: 1px solid rgba(15, 61, 46, 0.14);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.mully-rule-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.mully-rule-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #0f3d2e;
+  line-height: 1.25;
+}
+
+.mully-rule-badge {
+  flex-shrink: 0;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 61, 46, 0.1);
+  color: #0f3d2e;
+}
+
+.mully-rule-badge.is-slg {
+  background: rgba(212, 175, 55, 0.28);
+  color: #0f3d2e;
+}
+
+.mully-rule-summary {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  color: #203128;
+  line-height: 1.4;
+}
+
+.mully-rule-mully {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 3px solid #d4af37;
+  font-size: 0.78rem;
+  font-style: italic;
+  color: #3d4e45;
+  line-height: 1.35;
+}
+
+.mully-rule-empty {
+  text-align: center;
+  padding: 22px 12px;
+  background: #f7f5f0;
+  border-radius: 12px;
+  color: #4f5e56;
+  font-size: 0.84rem;
+}
+
 .mully-status-note {
   font-size: 0.72rem;
   color: #5b6d63;

@@ -2638,20 +2638,357 @@ function pickFromMullyPool(key) {
   return pool[idx];
 }
 
+const MULLY_RULEBOOK = [
+  {
+    id: "ob-white-stakes",
+    title: "Out of Bounds (OB) & White Stakes",
+    tag: "USGA",
+    keywords: ["ob", "out of bounds", "white", "stakes", "fence", "e-5", "e5", "fairway drop", "stroke and distance"],
+    ruling: "Standard rule: 1-stroke penalty and replay from your previous spot (stroke & distance). With Model Local Rule E-5 (casual/league play), take a 2-stroke penalty and drop in the fairway up to 2 club-lengths inside the fairway edge, no closer to the hole.",
+    mully: "Mully says: Use Local Rule E-5, drop in the fairway, and spare the group behind you a hike back to the tee."
+  },
+  {
+    id: "red-penalty-area",
+    title: "Red Penalty Area (Lateral Water / Woods)",
+    tag: "USGA",
+    keywords: ["red", "lateral", "water", "pond", "creek", "woods", "hazard", "penalty area", "lake"],
+    ruling: "Add 1 penalty stroke. Choose: replay from your last spot, drop back-on-the-line keeping the entry point between you and the hole, or take lateral relief within 2 club-lengths of where the ball last crossed the red margin (no closer to the hole).",
+    mully: "Mully says: Drop two club-lengths, take your medicine, and stop looking in the poison ivy."
+  },
+  {
+    id: "yellow-penalty-area",
+    title: "Yellow Penalty Area (Water Hazard)",
+    tag: "USGA",
+    keywords: ["yellow", "water", "hazard", "penalty area", "pond", "creek", "front water"],
+    ruling: "Add 1 penalty stroke. Replay from your previous spot or drop back-on-the-line keeping the point where your ball last crossed the yellow edge directly between you and the hole. No 2-club-length lateral relief on yellow stakes.",
+    mully: "Mully says: Yellow means no lateral bailout — step back on the line and hit a real golf shot this time."
+  },
+  {
+    id: "lost-ball",
+    title: "Lost Ball (3-Minute Search Limit)",
+    tag: "USGA",
+    keywords: ["lost", "lost ball", "3 minutes", "three minutes", "search", "missing", "cant find"],
+    ruling: "You have 3 minutes to find and identify your ball once you arrive at the search area. If it is not found, take stroke & distance (1-stroke penalty) or use Local Rule E-5 (2-stroke penalty, drop in the nearest fairway edge).",
+    mully: "Mully says: At 2 minutes and 59 seconds, let it go — that Pro V1 belongs to the squirrels now."
+  },
+  {
+    id: "provisional-ball",
+    title: "Provisional Ball",
+    tag: "USGA",
+    keywords: ["provisional", "re-tee", "retee", "backup", "maybe lost", "maybe ob"],
+    ruling: "If your ball might be lost outside a penalty area or OB, announce 'provisional' clearly and hit another before walking forward. If you find the original in bounds within 3 minutes, you must abandon the provisional.",
+    mully: "Mully says: Always announce it out loud — hitting a 'silent provisional' is just a mulligan with a PR team."
+  },
+  {
+    id: "unplayable-lie",
+    title: "Unplayable Lie (3 Relief Options)",
+    tag: "USGA",
+    keywords: ["unplayable", "bush", "tree", "root", "shrub", "lie", "relief", "stuck"],
+    ruling: "You can declare your ball unplayable anywhere except a penalty area for 1 penalty stroke. Choose: replay from your last spot, drop back-on-the-line from the hole, or drop within 2 club-lengths of the ball (no closer to the hole).",
+    mully: "Mully says: Taking 1 stroke beats breaking your 7-iron on a pine root and still moving it six inches."
+  },
+  {
+    id: "cart-path",
+    title: "Cart Path / Immovable Obstruction",
+    tag: "USGA",
+    keywords: ["cart path", "path", "asphalt", "concrete", "sprinkler", "drain", "obstruction", "immovable", "free relief"],
+    ruling: "Free relief if the path interferes with your lie, stance, or intended swing. Find the nearest point of complete relief (no closer to the hole — even if it is in the rough) and drop within 1 club-length.",
+    mully: "Mully says: Nearest point of relief does not mean 'nicest patch of fairway' — check both sides honestly."
+  },
+  {
+    id: "gur-casual-water",
+    title: "Ground Under Repair (GUR) & Casual Water",
+    tag: "USGA",
+    keywords: ["gur", "ground under repair", "casual water", "temporary water", "puddle", "mud", "white line", "abnormal"],
+    ruling: "Free relief from marked GUR or temporary standing water visible around your feet or ball. Find the nearest point of complete relief (no closer to the hole) and drop within 1 club-length.",
+    mully: "Mully says: If water squishes up around your shoes, take the free drop — nobody needs trench foot on Hole 7."
+  },
+  {
+    id: "embedded-ball",
+    title: "Embedded Ball (Plugged Lie)",
+    tag: "USGA",
+    keywords: ["embedded", "plugged", "mud ball", "pitch mark", "buried", "soft ground"],
+    ruling: "If your ball is embedded in its own pitch mark anywhere in the general area (fairway or rough), you get free relief. Mark it, clean it, and drop within 1 club-length of the spot right behind it, no closer to the hole.",
+    mully: "Mully says: Free relief in the rough too — modern rules finally showed some mercy for wet Pacific Northwest mornings."
+  },
+  {
+    id: "loose-impediments",
+    title: "Loose Impediments (Twigs, Leaves, Stones)",
+    tag: "USGA",
+    keywords: ["loose", "impediment", "twig", "leaf", "leaves", "stone", "rock", "pinecone", "stick", "acorn"],
+    ruling: "You may remove loose natural objects (twigs, leaves, stones, pinecones) anywhere on the course — including in bunkers and penalty areas. Just do not cause your ball to move (1-stroke penalty and replace if it does).",
+    mully: "Mully says: Move the rock so you do not chip your wedge, just use surgeon hands near the ball."
+  },
+  {
+    id: "bunker-rules",
+    title: "Bunker Rules (Grounding, Raking & Unplayable)",
+    tag: "USGA",
+    keywords: ["bunker", "sand", "trap", "rake", "grounding", "touch sand", "unplayable bunker"],
+    ruling: "Do not ground your club right behind/in front of the ball or on your backswing, and do not test the sand. For an unplayable lie in a bunker: 1 stroke to drop inside the bunker (2 club-lengths or back-on-the-line), or 2 strokes to drop back-on-the-line outside the bunker.",
+    mully: "Mully says: Rake the trap when you leave — leaving footprints in a bunker is a crime against humanity."
+  },
+  {
+    id: "flagstick-in",
+    title: "Flagstick In vs. Out on the Green",
+    tag: "USGA",
+    keywords: ["flag", "flagstick", "pin", "leave pin in", "pull pin", "green", "putt"],
+    ruling: "Under modern USGA rules, there is zero penalty for hitting an unattended flagstick left in the hole while putting from the green. Decide before you stroke — leave it in or pull it out.",
+    mully: "Mully says: Leave the pin in on 40-footers and keep the group moving — you are not on CBS."
+  },
+  {
+    id: "double-hit",
+    title: "Double Hit (Accidental Second Contact)",
+    tag: "USGA",
+    keywords: ["double hit", "hit twice", "twice", "accidental", "chip twice"],
+    ruling: "No extra penalty under modern rules! If you accidentally strike the ball more than once during a single swing, it counts as just 1 stroke total.",
+    mully: "Mully says: Only counts as one stroke — though your buddies are still legally allowed to laugh."
+  },
+  {
+    id: "wrong-ball",
+    title: "Wrong Ball (Stroke Play)",
+    tag: "USGA",
+    keywords: ["wrong ball", "someone elses ball", "different ball", "mistake", "identify"],
+    ruling: "Hitting a wrong ball in stroke play is a 2-stroke penalty, and strokes with the wrong ball do not count. You must go back and play your own ball before teeing off on the next hole.",
+    mully: "Mully says: Put a Sharpie dot on your ball on the 1st tee — everyone plays a white Titleist 2."
+  },
+  {
+    id: "ball-moved-green",
+    title: "Ball Moved Accidentally on Putting Green",
+    tag: "USGA",
+    keywords: ["moved", "ball moved", "green", "putting green", "marker", "wind", "accidental"],
+    ruling: "No penalty if you, your partner, or your club accidentally moves your ball or ball-marker on the putting green. Simply replace it on its original spot (or estimate if unsure).",
+    mully: "Mully says: Put it back, breathe, and stop hovering your putter an inch over the ball like a drone."
+  },
+  {
+    id: "ball-hits-ball-green",
+    title: "Ball Hits Another Ball on the Green",
+    tag: "USGA",
+    keywords: ["hits another ball", "hit ball", "collision", "two balls", "putting green", "stroke play"],
+    ruling: "In stroke play, if both balls were on the putting green before your putt and you hit another player's ball, you take a 2-stroke penalty. Play your ball as it lies; the other player replaces theirs.",
+    mully: "Mully says: Ask your buddy to mark it if it is anywhere near your line — saves two strokes and a friendship."
+  },
+  {
+    id: "teeing-area",
+    title: "Teeing Area (2 Club-Lengths Deep)",
+    tag: "USGA",
+    keywords: ["tee", "tee box", "teeing area", "markers", "in front of markers", "two club lengths"],
+    ruling: "You may tee up anywhere between the markers and up to 2 club-lengths behind them. Your feet may stand outside the area, but teeing in front of the markers in stroke play is a 2-stroke penalty and you must replay.",
+    mully: "Mully says: Give yourself a clean patch of grass a club-length back — nobody needs those two extra inches."
+  },
+  {
+    id: "ready-golf",
+    title: "Order of Play & Ready Golf",
+    tag: "USGA",
+    keywords: ["order", "honors", "away", "ready golf", "who goes first", "pace", "turn"],
+    ruling: "In stroke play, 'Ready Golf' is officially encouraged by the USGA whenever it is safe. If you are ready and the farthest player is still pacing off yardage or hunting a wedge, go ahead and hit.",
+    mully: "Mully says: Ready Golf saves 35 minutes a round — hit when you are ready and let honors wait for the Masters."
+  },
+  {
+    id: "ball-deflected",
+    title: "Ball Deflected by You, Cart, or Bag",
+    tag: "USGA",
+    keywords: ["deflect", "hit yourself", "hit cart", "hit bag", "ricochet", "equipment", "bounce back"],
+    ruling: "No penalty if your ball in motion accidentally hits you, your caddie, your bag, or your cart. Play the ball as it lies (unless it was a putt on the green that hit another ball on the green).",
+    mully: "Mully says: Free pass from the USGA, though bouncing one off your own cart still hurts the ego."
+  },
+  {
+    id: "moved-during-search",
+    title: "Accidentally Moving Your Ball During a Search",
+    tag: "USGA",
+    keywords: ["search", "kicked ball", "stepped on", "moved searching", "tall grass", "rough"],
+    ruling: "No penalty if you or anyone else accidentally moves or steps on your ball while searching for it in rough or leaves. Replace it on its estimated original spot (recreate the lie if it was buried).",
+    mully: "Mully says: Finding it with your shoe still counts as finding it — put it back and hack it out."
+  },
+  {
+    id: "slg-cap-rule",
+    title: "Stroke Limit Golf™ Cap Rule (Double Par / Max 8)",
+    tag: "SLG",
+    keywords: ["cap", "stroke limit", "double par", "triple max", "max 8", "pick up", "limit"],
+    ruling: "Pick your cap in the Outing tab: Double Par (6/8/10), Triple Max (+3), Max 8, or Cap Off. Once you reach the cap on any hole, pick up immediately, record the cap score, and move to the next tee.",
+    mully: "Mully says: Nobody at the 19th hole wants to hear about your 11 on Hole 12. Pick it up and keep rolling."
+  },
+  {
+    id: "slg-gimmes-mulligans",
+    title: "SLG Gimmes & Mulligans (House Rules)",
+    tag: "SLG",
+    keywords: ["gimme", "gimmes", "mulligan", "mulligans", "breakfast ball", "house rule", "inside the leather"],
+    ruling: "Agree on house rules on the 1st tee: common casual standards are 1 breakfast ball on Hole 1 (or 1 mulligan per 9) and gimmes inside the leather (~2 feet) only when conceded by another player — always count the conceded stroke.",
+    mully: "Mully says: A gimme is given, never taken — and a 5-footer downhill is not 'good' just because you picked it up."
+  },
+  {
+    id: "slg-handicap-net",
+    title: "SLG Handicap Strokes & Net Scoring",
+    tag: "SLG",
+    keywords: ["handicap", "hcp", "net", "gross", "stroke index", "dots", "pops", "usga"],
+    ruling: "Enter each player's Handicap (0–54) in Outing -> Teams & Players. SLG allocates strokes automatically using USGA Stroke Index (1 = hardest hole) and marks stroke holes with gold dots (•) in Net mode.",
+    mully: "Mully says: Net scoring lets a 22-handicap beat the scratch guy fair and square — just do not sandbag."
+  },
+  {
+    id: "slg-pace-round-clock",
+    title: "SLG Pace-of-Play & Round Clock (4:00 Standard)",
+    tag: "SLG",
+    keywords: ["pace", "clock", "round clock", "4 hours", "4:00", "slow play", "timer", "behind"],
+    ruling: "SLG tracks your group against the 4:00 18-hole pace standard (~13:20 per hole). Tap Start Round Clock in the Outing tab or Scorecard pill to see if you are ahead, on pace, or behind — stay right behind the group ahead.",
+    mully: "Mully says: Your spot on the course is behind the group in front of you, not in front of the group behind you."
+  }
+];
+
+function findMullyRuleMatch(rawQuery) {
+  const q = String(rawQuery || "").trim().toLowerCase();
+  if (!q) return null;
+  let bestRule = null;
+  let bestScore = 0;
+
+  for (const rule of MULLY_RULEBOOK) {
+    let score = 0;
+    const titleLower = rule.title.toLowerCase();
+    if (q.includes(titleLower)) score += 10;
+    for (const kw of rule.keywords) {
+      if (!kw) continue;
+      if (kw.includes(" ")) {
+        if (q.includes(kw)) score += 6;
+      } else {
+        const re = new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+        if (re.test(q)) score += 4;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestRule = rule;
+    }
+  }
+  return bestScore >= 4 ? bestRule : null;
+}
+
+function renderMullyRulebook(query = "") {
+  const listEl = document.getElementById("mully-rule-list");
+  const countEl = document.getElementById("mully-rule-count");
+  const clearBtn = document.getElementById("btn-mully-rule-clear");
+  if (!listEl) return;
+
+  const q = String(query || "").trim().toLowerCase();
+  if (clearBtn) {
+    clearBtn.classList.toggle("hidden", !q);
+  }
+
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+  const filtered = tokens.length
+    ? MULLY_RULEBOOK.filter((rule) => {
+        const haystack = `${rule.title} ${rule.tag} ${rule.keywords.join(" ")} ${rule.ruling} ${rule.mully}`.toLowerCase();
+        return tokens.every((tok) => haystack.includes(tok));
+      })
+    : MULLY_RULEBOOK;
+
+  if (countEl) {
+    countEl.textContent = tokens.length
+      ? `${filtered.length} of ${MULLY_RULEBOOK.length} rules`
+      : `${MULLY_RULEBOOK.length} on-course rules`;
+  }
+
+  listEl.innerHTML = "";
+  if (filtered.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "mully-rule-empty";
+    empty.textContent = `No rules matched "${query.trim()}". Try OB, water, cart path, lost ball, bunker, or gimme.`;
+    listEl.appendChild(empty);
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const rule of filtered) {
+    const card = document.createElement("article");
+    card.className = "mully-rule-card";
+
+    const head = document.createElement("div");
+    head.className = "mully-rule-card-head";
+
+    const title = document.createElement("h3");
+    title.className = "mully-rule-title";
+    title.textContent = rule.title;
+
+    const badge = document.createElement("span");
+    badge.className = `mully-rule-badge${rule.tag === "SLG" ? " is-slg" : ""}`;
+    badge.textContent = rule.tag === "SLG" ? "SLG Rule" : "USGA";
+
+    head.appendChild(title);
+    head.appendChild(badge);
+
+    const summary = document.createElement("p");
+    summary.className = "mully-rule-summary";
+    summary.textContent = rule.ruling;
+
+    const mully = document.createElement("p");
+    mully.className = "mully-rule-mully";
+    mully.textContent = rule.mully;
+
+    card.appendChild(head);
+    card.appendChild(summary);
+    card.appendChild(mully);
+    frag.appendChild(card);
+  }
+  listEl.appendChild(frag);
+}
+
+function setMullyTab(tabName = "chat") {
+  const target = tabName === "rulebook" ? "rulebook" : "chat";
+  const chatSub = document.getElementById("mully-chat-subpanel");
+  const ruleSub = document.getElementById("mully-rulebook-subpanel");
+  const tabs = document.querySelectorAll("#mully-mode-tabs [data-mully-tab]");
+
+  if (chatSub) chatSub.classList.toggle("hidden", target !== "chat");
+  if (ruleSub) ruleSub.classList.toggle("hidden", target !== "rulebook");
+
+  tabs.forEach((btn) => {
+    const active = btn.dataset.mullyTab === target;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+
+  if (target === "rulebook") {
+    const searchEl = document.getElementById("mully-rule-search");
+    renderMullyRulebook(searchEl ? searchEl.value : "");
+    if (searchEl) searchEl.focus();
+  }
+}
+
 function getMullyOfflineReply(rawInput) {
   const q = String(rawInput || "").trim().toLowerCase();
 
+  // App Help: Change / Edit Score
+  if (/\b(change|edit|fix|update|wrong)\b.*\b(score|strokes?)\b|\b(score)\b.*\b(change|edit|fix|wrong|locked)\b/.test(q)) {
+    return "To change a score: go to the Score tab and tap the − or + buttons on your player card. Note: in Live Sync outings, only you and the Group Leader can edit your score so nobody 'accidentally' gives you a 9.";
+  }
+  // App Help: Add Player / Guest
+  if (/\b(add|invite|join)\b.*\b(player|guest|buddy|friend|foursome|team|golfer)\b|\b(new player|add guest)\b/.test(q)) {
+    return "To add a player or guest: flash the 1st-Tee QR code in Outing → Live Lobby so they join on their own phone in 3 seconds, or tap + Add Player right under Teams & Players in the Outing tab.";
+  }
+  // App Help: Switch Gross / Net
+  if (/\b(switch|toggle|change|turn on|show)\b.*\b(gross|net)\b|\bgross\s*(\/|or|vs|and)\s*net\b/.test(q)) {
+    return "Tap the Gross / Net (HCP) toggle right at the top of the Scorecard or Leaderboard tab. Make sure each player's HCP (0–54) is entered in Outing → Teams & Players so USGA stroke dots (•) appear.";
+  }
+  // App Help: Save to Home Screen / Install PWA
+  if (/\b(home screen|homescreen|install|download|app icon|shortcut|bookmark|iphone|safari|android|pwa)\b/.test(q)) {
+    return "Save SLG to your home screen for 1-tap offline access: on iPhone Safari, tap Share (square with arrow) → Add to Home Screen. On Android Chrome, tap the 3-dot Menu → Install App (or Add to Home screen).";
+  }
+  // App Help: Restore Pass / Log Back In
+  if (/\b(restore|recover|lost pass|log back|login|log in|sign in|magic link|unlock code|already have a pass|bought a pass)\b/.test(q)) {
+    return "To restore your pass or log back in: click the Magic Unlock link from your receipt email, OR tap the Pass tab → 'Already have a pass?' and enter your unlock code. Works on any phone or browser.";
+  }
+  // App Help: Round Clock & Season Log
+  if (/\b(round clock|pace clock|timer|season log|history|past rounds|saved rounds)\b/.test(q)) {
+    return "Round Clock: tap Start Round Clock in the Outing tab (or the pace pill on Scorecard) to track against the 4:00 18-hole standard. Season Log: open the Board tab and scroll to Season Log to view, archive, or reload past rounds.";
+  }
   // App Help: Handicap & Net Scoring
   if (/\b(handicap|hcp|net|stroke index|dots?|strokes received)\b/.test(q)) {
     return "Easy one. Go to the Outing tab, punch each player's HCP (0–54) into Teams & Players, then flip the Gross / Net toggle on the Scorecard or Board. Gold dots (•) show which holes get strokes using USGA Stroke Index.";
   }
   // App Help: Stroke Limit / Caps
-  if (/\b(cap|limit|double par|triple|max 8|pace|pick up)\b/.test(q)) {
+  if (/\b(cap|limit|double par|triple|max 8|pick up)\b/.test(q)) {
     return "Stroke Limit caps keep your group moving before dark. Set Double Par (6/8/10), Triple Max (+3), Max 8, or Cap Off in the Outing tab. Hit the cap, pick it up, and save your dignity.";
   }
   // App Help: QR / Sharing / Sync
   if (/\b(qr|share|sync|join|cart|link|scan)\b/.test(q)) {
-    return "Tap QR Share in the top bar (or the Outing tab). Your buddies point their camera at it and load your course, teams, and caps in 3 seconds — zero app store download. Check 'Include current hole scores' for Cart Sync.";
+    return "Tap QR Share in the top bar (or Outing → Live Lobby). Your buddies point their camera at it and load your course, teams, and caps in 3 seconds — zero app store download. Check 'Include current hole scores' for Cart Sync.";
   }
   // App Help: GPS / Courses / Yardages
   if (/\b(gps|yard|pin|drive|layup|map|course|satellite|search)\b/.test(q)) {
@@ -2667,9 +3004,10 @@ function getMullyOfflineReply(rawInput) {
   }
   // General App Help chip
   if (/\b(app help|help|how do i|how does|tutorial|guide)\b/.test(q)) {
-    return "Here is the 10-second caddie brief: Outing tab sets your course, HCP, and stroke cap; Score tab tracks holes with Gross/Net; GPS tab gives free satellite yardages; Board tab builds your 19th-Hole PNG scorecard. Ask me about Handicap, QR, Caps, or GPS!";
+    return "Here is the 10-second caddie brief: Outing sets your course, players, HCP & cap; Score tracks holes with −/+ and Gross/Net; GPS gives free satellite yardages; Board builds your 19th-Hole PNG scorecard & Season Log. Ask me how to change a score, add a player, save to home screen, or restore a pass!";
   }
-  // Category chips & keywords
+
+  // Category chips & banter (check before rulebook so "Bad Golf Advice" etc. hit their pools)
   if (/\b(roast|insult|burn|trash talk|my game|suck|terrible)\b/.test(q)) {
     return pickFromMullyPool("roast");
   }
@@ -2679,12 +3017,22 @@ function getMullyOfflineReply(rawInput) {
   if (/\b(life|work|boss|marriage|money|tax|coffee)\b/.test(q)) {
     return pickFromMullyPool("life");
   }
-  if (/\b(golf|swing|slice|hook|putt|chip|driver|wedge|bunker|sand|water|tree|advice)\b/.test(q)) {
+  if (/\b(bad golf advice|golf advice)\b/.test(q)) {
+    return pickFromMullyPool("golf");
+  }
+
+  // On-Course Rulebook Auto-Lookup in Chat
+  const matchedRule = findMullyRuleMatch(q);
+  if (matchedRule) {
+    return `📖 ${matchedRule.title}: ${matchedRule.ruling} ${matchedRule.mully} (Tap the Rulebook tab above to search all ${MULLY_RULEBOOK.length} rules.)`;
+  }
+
+  if (/\b(golf|swing|slice|hook|putt|chip|driver|wedge|advice)\b/.test(q)) {
     return pickFromMullyPool("golf");
   }
 
   // Default dry exasperated Mully reply
-  return `${pickFromMullyPool("golf")} (Also, if you need help with Handicap, Caps, QR, or GPS, just ask.)`;
+  return `${pickFromMullyPool("golf")} (Also, ask me any golf rule like OB, water, or cart path — or tap Rulebook / App Help above.)`;
 }
 
 function appendMullyMessage(sender, text) {
@@ -2747,9 +3095,10 @@ function openMullyModal(mode = "chat") {
     if (log && log.children.length === 0) {
       appendMullyMessage(
         "mully",
-        "Alright, what are we dealing with today? Tap a button below or ask me about Handicap, Stroke Caps, QR sharing, or why your slice has its own zip code."
+        "Alright, what are we dealing with today? Ask me any golf rule (OB, water, cart path), tap Rulebook, or ask for App Help — I have your back."
       );
     }
+    setMullyTab(mode === "rulebook" ? "rulebook" : "chat");
   }
   modal.classList.remove("hidden");
 }
@@ -2774,11 +3123,16 @@ function initMullyMascot() {
   const chatForm = document.getElementById("mully-chat-form");
   const chatInput = document.getElementById("mully-chat-input");
   const chipsWrap = document.getElementById("mully-chips");
+  const modeTabs = document.getElementById("mully-mode-tabs");
+  const ruleSearch = document.getElementById("mully-rule-search");
+  const ruleClearBtn = document.getElementById("btn-mully-rule-clear");
   const statusNote = document.getElementById("mully-status-note");
 
   if (statusNote) {
     statusNote.textContent = MULLY_API_URL ? "Clubhouse Caddie · Live AI" : "Clubhouse Caddie · Offline Ready";
   }
+
+  renderMullyRulebook("");
 
   if (fab) {
     fab.addEventListener("click", () => openMullyModal("chat"));
@@ -2808,11 +3162,35 @@ function initMullyMascot() {
   if (showTourBtn) {
     showTourBtn.addEventListener("click", () => openMullyModal("tour"));
   }
+  if (modeTabs) {
+    modeTabs.addEventListener("click", (e) => {
+      const tabBtn = e.target.closest("[data-mully-tab]");
+      if (!tabBtn) return;
+      setMullyTab(tabBtn.dataset.mullyTab);
+    });
+  }
   if (chipsWrap) {
     chipsWrap.addEventListener("click", (e) => {
+      const openTabChip = e.target.closest("[data-mully-open-tab]");
+      if (openTabChip) {
+        setMullyTab(openTabChip.dataset.mullyOpenTab);
+        return;
+      }
       const chip = e.target.closest("[data-mully-prompt]");
       if (!chip) return;
       sendMullyPrompt(chip.dataset.mullyPrompt);
+    });
+  }
+  if (ruleSearch) {
+    ruleSearch.addEventListener("input", () => {
+      renderMullyRulebook(ruleSearch.value);
+    });
+  }
+  if (ruleClearBtn && ruleSearch) {
+    ruleClearBtn.addEventListener("click", () => {
+      ruleSearch.value = "";
+      renderMullyRulebook("");
+      ruleSearch.focus();
     });
   }
   if (chatForm && chatInput) {
