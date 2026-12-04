@@ -108,6 +108,8 @@ let deferredInstallPrompt = null;
 let liveRoom = null;
 let liveRoomUnsub = null;
 let pendingGuestRoomCode = null;
+let roundClockInterval = null;
+const PACE_MINUTES_PER_HOLE = 240 / 18; // 13.33 min/hole = 4h 00m 18-hole pace
 const currentDeviceId = getDeviceId();
 const courseFinderState = {
   gps: { results: [], loadingId: null },
@@ -524,6 +526,7 @@ function renderScoreView() {
       passBadgeEl.classList.add("hidden");
     }
   }
+  renderRoundClockPills();
   syncScoringModeToggles();
 
   // Hole strip selector
@@ -726,6 +729,7 @@ function stepTeamScore(teamId, delta) {
     }
   }
 
+  ensureLocalRoundStarted();
   saveState();
   syncLiveRoomScores();
   renderScoreView();
@@ -744,6 +748,7 @@ function setQuickPar(teamId) {
     return;
   }
   team.scores[hole] = state.pars[hole - 1] || 4;
+  ensureLocalRoundStarted();
   saveState();
   syncLiveRoomScores();
   renderScoreView();
@@ -1125,6 +1130,7 @@ function renderGpsHud(metrics) {
 function renderBoardView() {
   renderTopBar();
   renderBoardPassLifecycle();
+  renderRoundClockPills();
   const courseLabel = resolveOutingCourseName(state);
   const capLabel = CAP_RULES[state.capRule]?.shortLabel || "Double Par";
 
@@ -2940,6 +2946,12 @@ function applyIncomingRoomState(room) {
   if (Array.isArray(room.teams) && room.teams.length > 0) {
     state.teams = room.teams;
   }
+  if (room.startedAt) state.roundStartedAt = room.startedAt;
+  if (room.completedAt) {
+    state.roundCompletedAt = room.completedAt;
+  } else if (room.status === "active") {
+    state.roundCompletedAt = null;
+  }
   saveState();
 
   // Auto-transition guest from Waiting Room into Live Scorecard the instant Host hits Start Round
@@ -3090,8 +3102,12 @@ function bindLiveSyncEvents() {
       const code = liveRoom?.roomCode || state.roomCode || generateRoomCode();
       liveRoom = await startHostRound(code, state, courseName);
       state.roomCode = liveRoom.roomCode;
+      state.roundStartedAt = liveRoom.startedAt || new Date().toISOString();
+      state.roundCompletedAt = null;
       saveState();
       renderHostLobbyCard();
+      renderRoundClockPills();
+      startRoundClockTicker();
       showToast("Round started! All connected phones are now live.");
       switchView("score");
     });
@@ -3195,7 +3211,10 @@ function bindLiveSyncEvents() {
       if (!liveRoom?.roomCode) return;
       const courseName = resolveOutingCourseName(state);
       liveRoom = await completeHostRound(liveRoom.roomCode, state, courseName);
+      state.roundCompletedAt = liveRoom?.completedAt || new Date().toISOString();
+      saveState();
       renderBoardPassLifecycle();
+      renderRoundClockPills();
       if (isSeasonPassMember()) {
         const res = archiveCurrentRoundToSeasonLog({ silent: true });
         if (res.saved) {
@@ -3351,6 +3370,7 @@ function buildSeasonRoundSnapshot() {
 
   const now = new Date();
   const course = typeof getActiveCourse === "function" ? getActiveCourse() : null;
+  const clockStats = getRoundClockStats();
   return {
     id: `slg_${now.getTime()}_${Math.random().toString(36).slice(2, 7)}`,
     date: now.toISOString(),
@@ -3365,6 +3385,8 @@ function buildSeasonRoundSnapshot() {
     toParGross: grossTotal - parTotal,
     toParNet: netTotal - parTotal,
     holesPlayed,
+    durationMinutes: clockStats ? clockStats.elapsedMinutes : null,
+    durationFormatted: clockStats ? clockStats.durationFormatted : "",
     courseRating: typeof course?.courseRating === "number" ? course.courseRating : null,
     slope: typeof course?.slope === "number" ? course.slope : null,
     holes
@@ -3566,6 +3588,7 @@ function renderSeasonLogView() {
               <div class="season-round-date-row">
                 <span>${escapeHtml(formatSeasonDate(r.date))}</span>
                 <span class="season-cap-pill">${escapeHtml(r.strokeLimitLabel || "Double Par")}</span>
+                ${r.durationFormatted ? `<span class="season-duration-pill">⏱ ${escapeHtml(r.durationFormatted)}</span>` : ""}
               </div>
               <div class="season-round-course">${escapeHtml(r.courseName || "Golf Course")}</div>
               <div class="season-round-player">${escapeHtml(r.playerName || "Player 1")}${r.handicap > 0 ? ` · HCP ${r.handicap}` : ""}</div>
@@ -3643,6 +3666,7 @@ function exportSeasonLogCsv() {
     "To Par (Gross)",
     "Net",
     "To Par (Net)",
+    "Duration",
     ...Array.from({ length: 18 }, (_, i) => `H${i + 1}`)
   ];
 
@@ -3668,6 +3692,7 @@ function exportSeasonLogCsv() {
       r.toParGross,
       r.netTotal,
       r.toParNet,
+      r.durationFormatted || "",
       ...holeScores
     ].map(csvEscape);
     lines.push(line.join(","));
@@ -3701,6 +3726,132 @@ function bindSeasonLogEvents() {
   });
 }
 
+function formatRoundDuration(totalMinutes) {
+  const mins = Math.max(0, Math.round(Number(totalMinutes) || 0));
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return hrs > 0 ? `${hrs}h ${rem}m` : `${rem}m`;
+}
+
+function ensureLocalRoundStarted() {
+  if (!liveRoom?.startedAt && !state.roundStartedAt) {
+    state.roundStartedAt = new Date().toISOString();
+    state.roundCompletedAt = null;
+    startRoundClockTicker();
+  }
+}
+
+function getCurrentPaceHole() {
+  const holesCount = state.holesCount || 18;
+  let maxScored = 0;
+  (state.teams || []).forEach((t) => {
+    Object.keys(t.scores || {}).forEach((k) => {
+      const hNum = Number(k);
+      const val = t.scores[k];
+      if (Number.isFinite(hNum) && val !== "" && val !== null && val !== undefined) {
+        if (hNum > maxScored) maxScored = hNum;
+      }
+    });
+  });
+  return Math.max(1, Math.min(holesCount, Math.max(state.activeHole || 1, maxScored)));
+}
+
+function getRoundClockStats() {
+  const startedAt = liveRoom?.startedAt || state.roundStartedAt || null;
+  if (!startedAt) return null;
+
+  const completedAt = liveRoom?.completedAt || state.roundCompletedAt || null;
+  const isCompleted = liveRoom?.status === "completed" || Boolean(completedAt);
+  const startMs = new Date(startedAt).getTime();
+  const endMs = completedAt ? new Date(completedAt).getTime() : Date.now();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
+
+  const elapsedMinutes = Math.max(0, Math.round((endMs - startMs) / 60000));
+  const durationFormatted = formatRoundDuration(elapsedMinutes);
+  const paceHole = isCompleted ? (state.holesCount || 18) : getCurrentPaceHole();
+  const targetMinutes = Math.round(paceHole * PACE_MINUTES_PER_HOLE);
+  const deltaMinutes = elapsedMinutes - targetMinutes;
+  const isBehind = deltaMinutes > 0;
+
+  let pillText = "";
+  let toneClass = "pace-on";
+  if (isCompleted) {
+    pillText = `⏱ ${durationFormatted} · FINAL`;
+    toneClass = "pace-done";
+  } else if (!isBehind) {
+    const deltaTag = deltaMinutes === 0 ? "E" : `${deltaMinutes}m`;
+    pillText = `⏱ ${durationFormatted} · ON PACE (${deltaTag})`;
+    toneClass = "pace-on";
+  } else {
+    pillText = `⏱ ${durationFormatted} · +${deltaMinutes}m`;
+    toneClass = "pace-behind";
+  }
+
+  let startTimeStr = "";
+  try {
+    startTimeStr = new Date(startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  } catch {
+    startTimeStr = startedAt;
+  }
+  const paceSummary =
+    deltaMinutes === 0
+      ? "Right on 4:00 pace"
+      : deltaMinutes < 0
+        ? `${Math.abs(deltaMinutes)}m ahead of 4:00 pace`
+        : `${deltaMinutes}m behind 4:00 pace`;
+  const toastText = `Started ${startTimeStr} · Elapsed ${durationFormatted} (Hole ${paceHole}) · ${paceSummary} — Marshall-proof pace receipt!`;
+
+  return {
+    startedAt,
+    completedAt,
+    isCompleted,
+    elapsedMinutes,
+    durationFormatted,
+    paceHole,
+    targetMinutes,
+    deltaMinutes,
+    isBehind,
+    pillText,
+    toneClass,
+    toastText
+  };
+}
+
+function renderRoundClockPills() {
+  const stats = getRoundClockStats();
+  ["score-round-clock-pill", "board-round-clock-pill"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!stats) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.textContent = stats.pillText;
+    el.className = `round-clock-pill ${stats.toneClass}`;
+  });
+}
+
+function startRoundClockTicker() {
+  if (roundClockInterval) clearInterval(roundClockInterval);
+  roundClockInterval = setInterval(() => {
+    const stats = getRoundClockStats();
+    if (!stats || stats.isCompleted) {
+      renderRoundClockPills();
+      return;
+    }
+    renderRoundClockPills();
+  }, 30000);
+}
+
+function bindRoundClockEvents() {
+  ["score-round-clock-pill", "board-round-clock-pill"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("click", () => {
+      const stats = getRoundClockStats();
+      if (stats) showToast(stats.toastText);
+    });
+  });
+}
+
 // Boot with smart auto-routing:
 // - ?join=SLG-XXXX -> Guest 1st-Tee Join Screen ("guest-join")
 // - Cold visitors / SEO / Christmas shoppers -> Clubhouse Homepage ("home")
@@ -3709,6 +3860,8 @@ const urlFlags = handleIncomingUrlParams();
 prefillHostHandicapFromSeasonLog();
 bindEvents();
 bindLiveSyncEvents();
+bindRoundClockEvents();
+startRoundClockTicker();
 const initialView = urlFlags.hadLiveRoomJoin
   ? "guest-join"
   : urlFlags.hadJoinParam || urlFlags.hadPassParam || urlFlags.hadEventParam || hasRecordedScores(state)

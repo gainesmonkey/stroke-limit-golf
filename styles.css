@@ -3263,6 +3263,56 @@ button, input, select {
   text-align: center;
 }
 
+.round-clock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.round-clock-pill:active {
+  transform: scale(0.97);
+}
+
+.round-clock-pill.pace-on {
+  background: rgba(22, 163, 74, 0.14);
+  color: #0b3d2e;
+  border: 1px solid rgba(22, 163, 74, 0.38);
+}
+
+.round-clock-pill.pace-behind {
+  background: rgba(217, 119, 6, 0.16);
+  color: #92400e;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+}
+
+.round-clock-pill.pace-done {
+  background: rgba(200, 155, 43, 0.18);
+  color: #7a5a08;
+  border: 1px solid rgba(200, 155, 43, 0.45);
+}
+
+.season-duration-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(11, 61, 46, 0.1);
+  color: #0b3d2e;
+  border: 1px solid rgba(11, 61, 46, 0.22);
+}
+
 .lobby-guests-wrap {
   margin: 14px 0;
   padding: 12px;

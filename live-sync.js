@@ -431,7 +431,10 @@ export async function startHostRound(roomCode, outingState, courseName) {
   return saveRoom({
     ...existing,
     status: "active",
-    startedAt: existing.startedAt || new Date().toISOString(),
+    startedAt: existing.startedAt || outingState.roundStartedAt || new Date().toISOString(),
+    completedAt: null,
+    elapsedMinutes: null,
+    durationFormatted: "",
     passType,
     passUnlocked: Boolean(outingState.passUnlocked),
     passTier: outingState.passTier || null,
@@ -452,10 +455,27 @@ export async function completeHostRound(roomCode, outingState, courseName) {
   const existing = await fetchRoom(roomCode);
   if (!existing) return null;
   const passType = resolvePassType(outingState);
+  const completedAt = new Date().toISOString();
+  const startedIso = existing.startedAt || outingState.roundStartedAt || null;
+  let elapsedMinutes = null;
+  let durationFormatted = "";
+  if (startedIso) {
+    const startMs = new Date(startedIso).getTime();
+    const endMs = new Date(completedAt).getTime();
+    if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
+      elapsedMinutes = Math.max(0, Math.round((endMs - startMs) / 60000));
+      const hrs = Math.floor(elapsedMinutes / 60);
+      const mins = elapsedMinutes % 60;
+      durationFormatted = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+    }
+  }
   const completed = await saveRoom({
     ...existing,
     status: "completed",
-    completedAt: new Date().toISOString(),
+    startedAt: startedIso,
+    completedAt,
+    elapsedMinutes,
+    durationFormatted,
     passType,
     courseName: courseName || existing.courseName,
     teams: Array.isArray(outingState.teams) ? outingState.teams : existing.teams,
