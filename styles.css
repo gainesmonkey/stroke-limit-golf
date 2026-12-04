@@ -4070,3 +4070,31 @@ body.member-unlocked .home-hero-crest img {
   white-space: nowrap;
   font-size: 0.84rem;
 }
+
+/* Above-the-fold Topbar Sponsor Pill (only shown on sponsor passes) */
+.topbar-sponsor-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 14px 8px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.topbar-sponsor-bar.hidden {
+  display: none !important;
+}
+.topbar-sponsor-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.16);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  color: #F7F5F0;
+  font-size: 0.72rem;
+  text-decoration: none;
+  letter-spacing: 0.2px;
+}
+.topbar-sponsor-pill strong {
+  color: #D4AF37;
+}

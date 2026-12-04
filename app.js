@@ -304,6 +304,8 @@ function applyPassUnlock(tier = "outing", meta = {}) {
 
 function renderSponsorElements() {
   const isBombTech = state.sponsor === "bombtech";
+  const topbarSponsor = document.getElementById("topbar-sponsor-bar");
+  if (topbarSponsor) topbarSponsor.classList.toggle("hidden", !isBombTech);
   const scoreWatermark = document.getElementById("score-sponsor-watermark");
   const boardWatermark = document.getElementById("board-sponsor-watermark");
   const boardClubsCard = document.getElementById("board-sponsor-clubs-card");
