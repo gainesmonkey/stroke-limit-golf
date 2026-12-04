@@ -161,7 +161,7 @@
     <div class="topbar-inner">
       <button type="button" class="brand-lockup" id="btn-brand-home" aria-label="Stroke Limit Golf Clubhouse Home">
         <span class="brand-flag" aria-hidden="true">
-          <img src="./logo-light.png" alt="Stroke Limit Golf" width="52" height="52" style="width:100%;height:100%;object-fit:contain;display:block;" />
+          <img src="./brand/slg_03_varsity_monogram_transparent.png" alt="Stroke Limit Golf" width="52" height="52" style="width:100%;height:100%;object-fit:contain;display:block;" />
         </span>
         <span class="brand-text">
           <span class="brand-name">Stroke Limit Golf</span>
@@ -187,7 +187,7 @@
     <section id="view-home" class="view active" aria-label="Stroke Limit Golf Clubhouse Home">
       <div class="home-hero">
         <div class="home-hero-crest">
-          <img src="./logo-light.png" alt="Stroke Limit Golf chunked divot golfer logo" width="96" height="96" />
+          <img src="./logo-light.png" alt="Stroke Limit Golf Chunked-Turf Crest" width="124" height="124" />
         </div>
         <div class="home-eyebrow">Zero-Download Golf App | Free Satellite GPS + 1st-Tee QR Scramble</div>
         <h1 class="home-headline">Play Faster. Track Yards. Settle the 19th Hole.</h1>
@@ -313,6 +313,22 @@
           <button type="button" class="btn btn-outline" id="btn-home-voucher-teaser">Print Christmas Gift Voucher</button>
         </div>
       </div>
+
+      <footer class="club-seal-footer">
+        <img
+          src="./brand/slg_04_pnw_woodblock_patch_transparent.png"
+          alt="Stroke Limit Golf PNW Club Seal Est. 2026"
+          class="club-seal-img"
+          width="88"
+          height="88"
+          loading="lazy"
+        />
+        <div class="club-seal-copy">
+          <div class="club-seal-eyebrow">STROKE LIMIT GOLF&trade; &middot; EST. 2026</div>
+          <div class="club-seal-sub">Spokane, WA &middot; Zero-Download Golf GPS &amp; Pace-of-Play Scorecard</div>
+          <div class="club-seal-sub" style="margin-top:4px;font-size:0.72rem;opacity:0.85;">&copy; 2026 Gaines Capital LLC. Stroke Limit Golf&trade; and Mully&trade; are trademarks of Gaines Capital LLC. All rights reserved.</div>
+        </div>
+      </footer>
     </section>
 
     <!-- VIEW 1: SCORECARD -->
@@ -334,6 +350,15 @@
         </div>
 
         <div class="hole-strip-scroll" id="hole-selector-strip" role="tablist" aria-label="Select hole"></div>
+
+        <div class="scoring-mode-bar">
+          <span class="scoring-mode-label" id="active-hole-si-label">Stroke Index: --</span>
+          <span class="live-pass-badge hidden" id="score-pass-lifecycle-badge"></span>
+          <div class="segmented scoring-mode-toggle" id="score-mode-toggle" role="group" aria-label="Scoring mode">
+            <button type="button" class="seg-btn active" data-scoring-mode="gross">Gross</button>
+            <button type="button" class="seg-btn" data-scoring-mode="net">Net (HCP)</button>
+          </div>
+        </div>
       </div>
 
       <!-- Free preview callout shown when tapping locked hole 4+ -->
@@ -498,7 +523,13 @@
             <div class="card-kicker" id="board-meta-line">Downriver Golf Course | 18 Holes | Double Par Cap</div>
             <h2 class="board-title" id="board-outing-title">Saturday Morning Scramble</h2>
           </div>
-          <span class="format-badge" id="board-format-badge">Party Scramble</span>
+          <div class="board-header-right">
+            <span class="format-badge" id="board-format-badge">Party Scramble</span>
+            <div class="segmented scoring-mode-toggle" id="board-mode-toggle" role="group" aria-label="Leaderboard scoring mode">
+              <button type="button" class="seg-btn active" data-scoring-mode="gross">Gross</button>
+              <button type="button" class="seg-btn" data-scoring-mode="net">Net</button>
+            </div>
+          </div>
         </div>
 
         <div class="table-scroll">
@@ -508,7 +539,7 @@
                 <th>Pos</th>
                 <th>Group / Player</th>
                 <th class="num">Thru</th>
-                <th class="num">Gross</th>
+                <th class="num" id="board-total-col-head">Gross</th>
                 <th class="num">To Par</th>
                 <th class="num">Skins</th>
               </tr>
@@ -535,10 +566,12 @@
           <table class="full-card-table" id="full-scorecard-table"></table>
         </div>
         <div class="export-actions no-print">
+          <button type="button" class="btn btn-gold hidden" id="btn-finalize-19th-hole">Finalize 19th-Hole Report</button>
           <button type="button" class="btn btn-primary" id="btn-download-png">Save Scorecard PNG</button>
           <button type="button" class="btn btn-secondary" id="btn-copy-recap">Copy Text Recap</button>
           <button type="button" class="btn btn-outline" id="btn-print-card">Print / Save PDF</button>
         </div>
+        <div id="board-pass-lifecycle-note" class="live-pass-note hidden no-print"></div>
       </div>
 
       <div id="board-tournament-upsell" class="card tournament-upsell-banner hidden no-print" role="region" aria-label="Founding Golfer Season Pass Offer">
@@ -552,6 +585,32 @@
 
     <!-- VIEW 4: OUTING SETUP & 1ST-TEE QR -->
     <section id="view-outing" class="view" aria-label="Outing Setup and First-Tee QR">
+      <div class="card live-lobby-card" id="host-live-lobby-card">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker">ONE HOST, EVERYONE PLAYS FREE</div>
+            <h2 class="card-title">1st-Tee Live Lobby <span class="room-code-pill" id="lobby-room-code">SLG-0000</span></h2>
+          </div>
+          <span class="live-pass-badge" id="lobby-pass-badge">Free Trial (Holes 1-3)</span>
+        </div>
+        <p class="muted-copy" id="lobby-status-copy">Flash the QR code below so your group joins free on their phones. Assign carts as they arrive, then hit Start Round to open everyone's live scorecard.</p>
+
+        <div class="lobby-guests-wrap">
+          <div class="lobby-guests-head">
+            <span class="lobby-guests-title">Connected Players (<span id="lobby-guest-count">0</span>)</span>
+            <span class="lobby-sync-pill" id="lobby-sync-mode-pill">Local Sync Ready</span>
+          </div>
+          <div id="lobby-guest-list" class="lobby-guest-list">
+            <div class="lobby-guest-empty">No guests scanned in yet. Have your crew scan the 1st-Tee QR code below.</div>
+          </div>
+        </div>
+
+        <div class="lobby-actions-row no-print">
+          <button type="button" class="btn btn-gold btn-full" id="btn-lobby-start-round">Start Round (Open Live Scorecard)</button>
+          <button type="button" class="btn btn-outline" id="btn-lobby-new-code" title="Generate a fresh room code">New Room Code</button>
+        </div>
+      </div>
+
       <div class="card qr-card">
         <div class="card-header-row">
           <div>
@@ -899,6 +958,83 @@
         </div>
       </div>
     </section>
+
+    <!-- VIEW 6: GUEST 1ST-TEE JOIN SCREEN (?join=SLG-XXXX) -->
+    <section id="view-guest-join" class="view" aria-label="Join 1st-Tee Outing">
+      <div class="card guest-join-card">
+        <div class="guest-join-brand">
+          <img src="./brand/slg_03_varsity_monogram_transparent.png" alt="Stroke Limit Golf" width="52" height="52" />
+          <div>
+            <div class="card-kicker">ONE HOST, EVERYONE PLAYS FREE</div>
+            <h2 class="card-title" id="guest-join-outing-title">Join 1st-Tee Outing</h2>
+            <div class="guest-join-meta" id="guest-join-meta">Room <strong id="guest-join-room-code">SLG-0000</strong></div>
+          </div>
+        </div>
+
+        <form id="form-guest-join" class="guest-join-form">
+          <label class="field">
+            <span>Your Name *</span>
+            <input type="text" id="input-guest-name" maxlength="32" placeholder="e.g. Mike" autocomplete="name" required />
+          </label>
+          <label class="field">
+            <span>Email <small class="field-optional">(optional &mdash; For your 19th-Hole scorecard recap)</small></span>
+            <input type="email" id="input-guest-email" maxlength="120" placeholder="you@example.com" autocomplete="email" inputmode="email" />
+          </label>
+          <label class="field">
+            <span>Handicap (HCP) <small class="field-optional">(optional, 0&ndash;54)</small></span>
+            <input type="number" id="input-guest-hcp" min="0" max="54" step="1" value="0" inputmode="numeric" />
+          </label>
+          <button type="submit" class="btn btn-gold btn-full" id="btn-guest-join-submit">Join 1st-Tee Lobby</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW 7: GUEST 1ST-TEE WAITING ROOM -->
+    <section id="view-guest-waiting" class="view" aria-label="1st-Tee Waiting Room">
+      <div class="card guest-waiting-card">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker">YOU&rsquo;RE IN THE LOBBY</div>
+            <h2 class="card-title" id="waiting-outing-title">1st-Tee Waiting Room</h2>
+          </div>
+          <span class="room-code-pill" id="waiting-room-code">SLG-0000</span>
+        </div>
+
+        <div class="waiting-status-banner">
+          <span class="waiting-pulse-dot" aria-hidden="true"></span>
+          <span>Waiting on your Group Leader to lock in the carts and hit Start Round.</span>
+        </div>
+
+        <div class="waiting-video-wrap">
+          <div class="waiting-video-label">25-Second 1st-Tee Quick Start with Mully</div>
+          <video
+            id="waiting-quickstart-video"
+            class="waiting-video"
+            controls
+            playsinline
+            preload="metadata"
+            src="marketing/slg_guest_1st_tee_quickstart_mully.mp4"
+          ></video>
+        </div>
+
+        <div id="waiting-optional-email-box" class="waiting-email-box">
+          <p class="muted-copy">Want your 19th-Hole scorecard recap sent after the round? Drop your email while we wait:</p>
+          <form id="form-waiting-email" class="waitlist-form">
+            <input type="email" id="input-waiting-email" placeholder="you@example.com (optional)" autocomplete="email" inputmode="email" required />
+            <button type="submit" class="btn btn-primary">Save Email</button>
+          </form>
+        </div>
+        <div id="waiting-email-saved" class="waitlist-confirmed-box hidden">
+          <strong>Recap email saved!</strong> We&rsquo;ll send your 19th-Hole scorecard when the round wraps.
+        </div>
+      </div>
+    </section>
+
+    <div id="golf-quote-bar" class="golf-quote-bar no-print" role="button" tabindex="0" aria-label="Rotating golf quote. Tap for next quote." title="Tap for next quote">
+      <span class="golf-quote-mark" aria-hidden="true">&ldquo;</span>
+      <span id="golf-quote-text" class="golf-quote-text">Golf is a good walk spoiled.</span>
+      <span id="golf-quote-author" class="golf-quote-author">&mdash; Mark Twain</span>
+    </div>
   </main>
 
   <!-- BOTTOM THUMB NAV -->
@@ -1053,6 +1189,70 @@
         <button type="button" class="btn-par-pick" data-set-par="3">Par 3</button>
         <button type="button" class="btn-par-pick" data-set-par="4">Par 4</button>
         <button type="button" class="btn-par-pick" data-set-par="5">Par 5</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING MULLY MASCOT BUTTON -->
+  <button type="button" id="btn-mully-fab" class="mully-fab no-print" aria-label="Ask Mully for tour or terrible golf advice" title="Ask Mully">
+    <img src="./brand/slg_01_mully_mascot_transparent.png" alt="Mully the Golf Mascot" width="52" height="52" />
+    <span class="mully-fab-badge" aria-hidden="true">?</span>
+  </button>
+
+  <!-- ASK MULLY MODAL (FIRST-TIME TOUR + TERRIBLE GOLF & LIFE ADVICE) -->
+  <div id="mully-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="mully-modal-title">
+    <div class="modal-sheet modal-compact mully-sheet">
+      <button type="button" class="modal-close" id="btn-close-mully-modal" aria-label="Close Ask Mully">&times;</button>
+      <div class="mully-header">
+        <div class="mully-avatar-ring">
+          <img src="./brand/slg_01_mully_mascot_transparent.png" alt="Mully" width="76" height="76" />
+        </div>
+        <div>
+          <div class="modal-eyebrow">CLUBHOUSE CADDIE &amp; BAD INFLUENCE</div>
+          <h2 id="mully-modal-title">Hey, I&rsquo;m Mully.</h2>
+        </div>
+      </div>
+
+      <div id="mully-tour-panel" class="mully-panel hidden">
+        <p class="mully-lead">Welcome to <strong>Stroke Limit Golf</strong> &mdash; built so your foursome finishes before dark and never writes down a 12 again.</p>
+        <ol class="mully-tour-steps">
+          <li><strong>Pick Your Course:</strong> Load a Spokane preset or search any course worldwide for free satellite GPS yardages.</li>
+          <li><strong>Set Your Cap &amp; Handicap:</strong> Pick Double Par, Triple Max, or Max 8, and punch in each player&rsquo;s HCP (0&ndash;54) for automatic Net strokes.</li>
+          <li><strong>Scan &amp; Tee Off:</strong> Flash the 1st-Tee QR code so your crew joins in 3 seconds with zero app download.</li>
+        </ol>
+        <div class="mully-actions">
+          <button type="button" class="btn btn-primary btn-full" id="btn-mully-tour-done">Got It &mdash; Let&rsquo;s Tee Off</button>
+          <button type="button" class="btn btn-gold btn-full" id="btn-mully-tour-advice">Hit Me With Terrible Advice</button>
+        </div>
+      </div>
+
+      <div id="mully-advice-panel" class="mully-panel">
+        <div id="mully-chat-log" class="mully-chat-log" aria-live="polite"></div>
+
+        <div class="mully-chips" id="mully-chips" role="group" aria-label="Quick topics for Mully">
+          <button type="button" class="mully-chip" data-mully-prompt="Bad Golf Advice">Bad Golf Advice</button>
+          <button type="button" class="mully-chip" data-mully-prompt="Bad Life Advice">Bad Life Advice</button>
+          <button type="button" class="mully-chip" data-mully-prompt="Roast My Game">Roast My Game</button>
+          <button type="button" class="mully-chip" data-mully-prompt="Golf Joke">Golf Joke</button>
+          <button type="button" class="mully-chip" data-mully-prompt="App Help">App Help</button>
+        </div>
+
+        <form id="mully-chat-form" class="mully-chat-form">
+          <input
+            type="text"
+            id="mully-chat-input"
+            class="mully-chat-input"
+            placeholder="Ask Mully anything..."
+            maxlength="180"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-gold mully-send-btn" id="btn-mully-send">Ask</button>
+        </form>
+
+        <div class="mully-footer-row">
+          <button type="button" class="mully-tour-link" id="btn-mully-show-tour">Replay 3-Step Tour</button>
+          <span class="mully-status-note" id="mully-status-note">Clubhouse Caddie &middot; Offline Ready</span>
+        </div>
       </div>
     </div>
   </div>

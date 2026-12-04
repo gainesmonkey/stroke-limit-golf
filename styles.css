@@ -2757,3 +2757,697 @@ button, input, select {
     break-inside: avoid;
   }
 }
+
+
+/* =========================================================================
+   BRAND SEAL FOOTER, MULLY MASCOT, AND HANDICAP / NET SCORING UI
+   ========================================================================= */
+
+.club-seal-footer {
+  margin-top: 28px;
+  padding: 20px 16px 28px;
+  border-top: 1px solid rgba(15, 61, 46, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.club-seal-img {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 10px rgba(15, 61, 46, 0.14));
+}
+
+.club-seal-eyebrow {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #0f3d2e;
+}
+
+.club-seal-sub {
+  font-size: 0.82rem;
+  color: #4f5e56;
+  margin-top: 2px;
+}
+
+/* Floating Mully Mascot Button */
+.mully-fab {
+  position: fixed;
+  right: 12px;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  z-index: 950;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  border: 3px solid #d4af37;
+  background: #0f3d2e;
+  box-shadow: 0 8px 22px rgba(11, 61, 46, 0.34);
+  padding: 3px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mully-fab:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 12px 26px rgba(11, 61, 46, 0.42);
+}
+
+.mully-fab:active {
+  transform: scale(0.96);
+}
+
+.mully-fab img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 999px;
+  background: #f7f5f0;
+}
+
+.mully-fab-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #d4af37;
+  color: #0f3d2e;
+  font-size: 0.74rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #0f3d2e;
+}
+
+/* Ask Mully Modal */
+.mully-sheet {
+  border-top: 4px solid #d4af37;
+}
+
+.mully-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.mully-avatar-ring {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 3px solid #d4af37;
+  background: #f7f5f0;
+  padding: 3px;
+  box-shadow: 0 4px 12px rgba(15, 61, 46, 0.18);
+}
+
+.mully-avatar-ring img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 999px;
+}
+
+.mully-lead {
+  font-size: 0.94rem;
+  color: #2c3e35;
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+
+.mully-tour-steps {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: #203128;
+  line-height: 1.4;
+}
+
+.mully-quote-card {
+  background: #f7f5f0;
+  border: 1px solid rgba(15, 61, 46, 0.16);
+  border-left: 4px solid #0f3d2e;
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.mully-quote-tag {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #0f3d2e;
+  background: rgba(212, 175, 55, 0.24);
+  padding: 3px 8px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+
+.mully-quote-text {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 600;
+  color: #0f3d2e;
+  line-height: 1.45;
+}
+
+.mully-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Handicap + Gross / Net Scoring UI */
+.scoring-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.scoring-mode-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0F3D2E;
+  letter-spacing: 0.03em;
+}
+
+#view-score {
+  padding-bottom: 120px;
+}
+
+.board-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.hcp-pill {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #0f3d2e;
+  background: rgba(212, 175, 55, 0.26);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  border-radius: 999px;
+  padding: 1px 6px;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
+.stroke-dots {
+  display: inline-block;
+  color: #d4af37;
+  font-size: 1rem;
+  line-height: 1;
+  letter-spacing: 1px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+.hcp-mini {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #5b6d63;
+}
+
+.full-card-table tr.si-row td {
+  background: #f3efe6;
+  color: #5a6a61;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.full-card-table td.score-cell {
+  position: relative;
+}
+
+.cell-stroke-dots {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 0.62rem;
+  line-height: 1;
+  color: #c89b2b;
+  letter-spacing: -1px;
+}
+
+.team-edit-subrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.team-edit-subrow > input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.hcp-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #f7f5f0;
+  border: 1px solid rgba(15, 61, 46, 0.2);
+  border-radius: 10px;
+  padding: 4px 8px;
+  flex-shrink: 0;
+}
+
+.hcp-input-wrap span {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #0f3d2e;
+  letter-spacing: 0.04em;
+}
+
+.hcp-input-wrap input[type="number"] {
+  width: 48px;
+  border: none;
+  background: transparent;
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #0f3d2e;
+  text-align: center;
+  padding: 2px 0;
+}
+
+
+/* Mully Interactive Chat Drawer */
+.mully-chat-log {
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: #f7f5f0;
+  border: 1px solid rgba(15, 61, 46, 0.14);
+  border-radius: 14px;
+  margin-bottom: 10px;
+}
+
+.mully-msg {
+  max-width: 88%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  word-wrap: break-word;
+}
+
+.mully-msg-mully {
+  align-self: flex-start;
+  background: #ffffff;
+  color: #0f3d2e;
+  border: 1px solid rgba(15, 61, 46, 0.14);
+  border-bottom-left-radius: 4px;
+}
+
+.mully-msg-user {
+  align-self: flex-end;
+  background: #0f3d2e;
+  color: #f7f5f0;
+  border-bottom-right-radius: 4px;
+}
+
+.mully-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.mully-chip {
+  border: 1px solid rgba(15, 61, 46, 0.22);
+  background: #f7f5f0;
+  color: #0f3d2e;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.mully-chip:hover {
+  background: rgba(212, 175, 55, 0.22);
+  border-color: #d4af37;
+}
+
+.mully-chat-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.mully-chat-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 61, 46, 0.24);
+  background: #ffffff;
+  color: #0f3d2e;
+  font-size: 0.92rem;
+}
+
+.mully-chat-input:focus {
+  outline: 2px solid rgba(212, 175, 55, 0.55);
+  border-color: #0f3d2e;
+}
+
+.mully-send-btn {
+  padding: 10px 16px;
+  flex-shrink: 0;
+}
+
+.mully-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  gap: 8px;
+}
+
+.mully-tour-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #0f3d2e;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.mully-status-note {
+  font-size: 0.72rem;
+  color: #5b6d63;
+}
+
+/* Subtle Rotating Golf Quote Bar */
+.golf-quote-bar {
+  margin: 18px auto 8px;
+  padding: 10px 14px;
+  max-width: 680px;
+  text-align: center;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #4f5e56;
+  border-top: 1px solid rgba(15, 61, 46, 0.1);
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 0.2s ease;
+}
+
+.golf-quote-bar.is-fading {
+  opacity: 0.15;
+}
+
+.golf-quote-mark {
+  color: #c89b2b;
+  font-weight: 800;
+  margin-right: 2px;
+}
+
+.golf-quote-text {
+  font-style: italic;
+}
+
+.golf-quote-author {
+  display: inline-block;
+  margin-left: 6px;
+  font-weight: 700;
+  color: #0f3d2e;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+
+/* =========================================================================
+   LIVE LOBBY, GUEST JOIN, WAITING ROOM, PASS LIFECYCLE & SCORE-EDIT LOCK
+   ========================================================================= */
+
+.room-code-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #0b3d2e;
+  color: #f7f5ef;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+
+.live-pass-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.live-pass-badge.tone-emerald {
+  background: rgba(27, 107, 70, 0.14);
+  color: #0b3d2e;
+  border: 1px solid rgba(27, 107, 70, 0.35);
+}
+
+.live-pass-badge.tone-gold {
+  background: rgba(200, 155, 43, 0.18);
+  color: #7a5a08;
+  border: 1px solid rgba(200, 155, 43, 0.45);
+}
+
+.live-pass-badge.tone-muted {
+  background: rgba(15, 23, 42, 0.07);
+  color: #475569;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+}
+
+.live-pass-note {
+  margin-top: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0b3d2e;
+  text-align: center;
+}
+
+.lobby-guests-wrap {
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f7f5ef;
+  border: 1px solid #e3ddd0;
+}
+
+.lobby-guests-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0b3d2e;
+}
+
+.lobby-sync-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(27, 107, 70, 0.12);
+  color: #1b6b46;
+}
+
+.lobby-guest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lobby-guest-empty {
+  font-size: 0.84rem;
+  color: #64748b;
+  text-align: center;
+  padding: 10px 6px;
+}
+
+.lobby-guest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.lobby-guest-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lobby-guest-meta {
+  font-size: 0.76rem;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby-cart-select {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0b3d2e;
+}
+
+.lobby-actions-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lobby-actions-row .btn-full {
+  flex: 1 1 220px;
+}
+
+/* Guest Join & Waiting Room */
+.guest-join-card,
+.guest-waiting-card {
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.guest-join-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.guest-join-meta {
+  font-size: 0.84rem;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.guest-join-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field-optional {
+  font-weight: 500;
+  color: #64748b;
+}
+
+.waiting-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(11, 61, 46, 0.08);
+  border: 1px solid rgba(11, 61, 46, 0.2);
+  color: #0b3d2e;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin: 12px 0 16px;
+}
+
+.waiting-pulse-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #1b6b46;
+  flex-shrink: 0;
+  animation: slgPulse 1.6s infinite ease-in-out;
+}
+
+@keyframes slgPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.45; }
+}
+
+.waiting-video-wrap {
+  margin-bottom: 16px;
+}
+
+.waiting-video-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0b3d2e;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+
+.waiting-video {
+  width: 100%;
+  border-radius: 12px;
+  background: #072a1f;
+  display: block;
+  max-height: 360px;
+}
+
+.waiting-email-box {
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* Score-Edit Lock State */
+.score-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.07);
+  color: #64748b;
+}
+
+.team-score-card.is-score-locked .btn-stroke:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}

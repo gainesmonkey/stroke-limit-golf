@@ -19,6 +19,9 @@ import {
   getHoleCap,
   evaluateHoleScore,
   formatToPar,
+  normalizeHandicap,
+  getHoleStrokeIndex,
+  getStrokesReceived,
   computeLeaderboard,
   resolveOutingCourseName,
   encodeOutingSharePayload,
@@ -26,6 +29,26 @@ import {
   buildTextSummary,
   exportScorecardPng
 } from "./scorecard.js";
+import {
+  getDeviceId,
+  generateRoomCode,
+  isRoomCode,
+  normalizeRoomCode,
+  buildRoomJoinUrl,
+  resolvePassType,
+  getPassLifecycleBadge,
+  canEditTeamScore,
+  isFirebaseConfigured,
+  saveRoom,
+  fetchRoom,
+  subscribeToRoom,
+  createHostLobby,
+  joinRoomAsGuest,
+  updateGuestEmail,
+  assignGuestCart,
+  startHostRound,
+  completeHostRound
+} from "./live-sync.js";
 
 // Live Stripe Payment Links (Gaines Capital LLC, automatic tax enabled)
 // - Single Outing Pass ($9.99):             redirects to https://strokelimit.com/?pass=outing2026
@@ -82,6 +105,10 @@ let rangefinder = null;
 let toastTimer = null;
 let activeView = "home";
 let deferredInstallPrompt = null;
+let liveRoom = null;
+let liveRoomUnsub = null;
+let pendingGuestRoomCode = null;
+const currentDeviceId = getDeviceId();
 const courseFinderState = {
   gps: { results: [], loadingId: null },
   outing: { results: [], loadingId: null }
@@ -282,33 +309,39 @@ function handleIncomingUrlParams() {
   let hadPassParam = false;
   let hadEventParam = false;
 
-  // 1. Incoming 1st-Tee QR join payload (?join=...)
+  // 1. Incoming 1st-Tee QR join payload (?join=SLG-XXXX live room OR legacy base64 payload)
   const joinPayload = params.get("join");
+  let hadLiveRoomJoin = false;
   if (joinPayload) {
     hadJoinParam = true;
-    try {
-      const joined = decodeOutingSharePayload(joinPayload);
-      const keepLocalPass = state.passUnlocked;
-      const keepLocalTier = state.passTier;
-      const keepTournCode = state.tournamentCode;
-      const keepTournLabel = state.tournamentLabel;
-      state = joined;
-      if (keepLocalPass) {
-        state.passUnlocked = true;
-        if (keepLocalTier === "season") {
-          state.passTier = "season";
-        } else if (!state.passTier) {
-          state.passTier = keepLocalTier || "outing";
-          if (state.passTier === "tournament") {
-            state.tournamentCode = state.tournamentCode || keepTournCode || "";
-            state.tournamentLabel = state.tournamentLabel || keepTournLabel || "Tournament Guest Pass";
+    if (isRoomCode(joinPayload)) {
+      pendingGuestRoomCode = normalizeRoomCode(joinPayload);
+      hadLiveRoomJoin = true;
+    } else {
+      try {
+        const joined = decodeOutingSharePayload(joinPayload);
+        const keepLocalPass = state.passUnlocked;
+        const keepLocalTier = state.passTier;
+        const keepTournCode = state.tournamentCode;
+        const keepTournLabel = state.tournamentLabel;
+        state = joined;
+        if (keepLocalPass) {
+          state.passUnlocked = true;
+          if (keepLocalTier === "season") {
+            state.passTier = "season";
+          } else if (!state.passTier) {
+            state.passTier = keepLocalTier || "outing";
+            if (state.passTier === "tournament") {
+              state.tournamentCode = state.tournamentCode || keepTournCode || "";
+              state.tournamentLabel = state.tournamentLabel || keepTournLabel || "Tournament Guest Pass";
+            }
           }
         }
+        saveState();
+        showToast(`Joined "${state.outingName}" (${state.teams.length} groups).`);
+      } catch {
+        showToast("Could not read outing join link. Using your saved round.");
       }
-      saveState();
-      showToast(`Joined "${state.outingName}" (${state.teams.length} groups).`);
-    } catch {
-      showToast("Could not read outing join link. Using your saved round.");
     }
     params.delete("join");
     changedUrl = true;
@@ -353,7 +386,7 @@ function handleIncomingUrlParams() {
     window.history.replaceState({}, "", cleanUrl);
   }
 
-  return { hadJoinParam, hadPassParam, hadEventParam };
+  return { hadJoinParam, hadPassParam, hadEventParam, hadLiveRoomJoin };
 }
 
 function renderHomeView() {
@@ -463,6 +496,8 @@ function renderScoreView() {
   const par = state.pars[hole - 1] || holeMeta.par;
   const capMax = getHoleCap(par, state.capRule);
   const capMeta = CAP_RULES[state.capRule] || CAP_RULES.double_par;
+  const strokeIndex = getHoleStrokeIndex(state, hole);
+  const isNetMode = state.scoringMode === "net";
 
   document.getElementById("active-hole-heading").textContent = `Hole ${hole}`;
   document.getElementById("active-hole-par").textContent = `Par ${par}`;
@@ -472,6 +507,22 @@ function renderScoreView() {
     capMax !== null
       ? `Stroke Limit: ${capMeta.shortLabel} (Pick up at ${capMax})`
       : "Stroke Limit: Off (Counting every swing)";
+
+  const siLabel = document.getElementById("active-hole-si-label");
+  if (siLabel) {
+    siLabel.textContent = `Stroke Index: ${strokeIndex}`;
+  }
+  const passBadgeEl = document.getElementById("score-pass-lifecycle-badge");
+  if (passBadgeEl) {
+    if (liveRoom && liveRoom.roomCode) {
+      const badge = getPassLifecycleBadge(liveRoom.passType || resolvePassType(state), liveRoom.status);
+      passBadgeEl.textContent = `${liveRoom.roomCode} · ${badge.label}`;
+      passBadgeEl.className = `live-pass-badge tone-${badge.tone}`;
+    } else {
+      passBadgeEl.classList.add("hidden");
+    }
+  }
+  syncScoringModeToggles();
 
   // Hole strip selector
   const strip = document.getElementById("hole-selector-strip");
@@ -522,14 +573,21 @@ function renderScoreView() {
   const listEl = document.getElementById("team-score-list");
 
   listEl.innerHTML = state.teams.map((team) => {
+    const hcp = normalizeHandicap(team.handicap);
+    const strokesRec = getStrokesReceived(hcp, strokeIndex);
+    const strokeDots = strokesRec > 0 ? `<span class="stroke-dots" title="${strokesRec} handicap stroke${strokesRec === 1 ? "" : "s"} on Hole ${hole}">${"•".repeat(strokesRec)}</span>` : "";
+    const hcpBadge = hcp > 0 ? `<span class="hcp-pill">HCP ${hcp}</span>` : "";
+
     const evalScore = evaluateHoleScore(team.scores[hole], par, state.capRule);
     const summary = rowMap.get(team.id);
-    const toParStr = summary ? formatToPar(summary.toPar) : "--";
+    const runDiff = summary ? (isNetMode ? summary.netToPar : summary.toPar) : null;
+    const runTotal = summary ? (isNetMode ? summary.net : summary.gross) : 0;
+    const toParStr = formatToPar(runDiff);
     const runClass =
-      summary && summary.toPar !== null
-        ? summary.toPar < 0
+      runDiff !== null
+        ? runDiff < 0
           ? "under"
-          : summary.toPar > 0
+          : runDiff > 0
             ? "over"
             : ""
         : "";
@@ -537,29 +595,34 @@ function renderScoreView() {
     let displayNum = "--";
     let subHtml = `<span class="score-sub-tag">Tap + or Par ${par}</span>`;
     if (evalScore.entered) {
-      displayNum = String(evalScore.effective);
-      const desc = getScoreDescriptor(evalScore.effective, par, evalScore.capped);
-      subHtml = `<span class="score-sub-tag ${desc.cls}">${desc.text}</span>`;
+      const netHole = Math.max(1, evalScore.effective - strokesRec);
+      displayNum = String(isNetMode ? netHole : evalScore.effective);
+      const desc = getScoreDescriptor(isNetMode ? netHole : evalScore.effective, par, evalScore.capped);
+      const netSuffix = isNetMode && strokesRec > 0 ? ` · Gross ${evalScore.effective}` : !isNetMode && strokesRec > 0 ? ` · Net ${netHole}` : "";
+      subHtml = `<span class="score-sub-tag ${desc.cls}">${desc.text}${netSuffix}</span>`;
     }
 
+    const canEdit = canEditTeamScore(liveRoom, team, currentDeviceId);
+    const lockPill = !canEdit ? `<span class="score-lock-pill" title="Only the Group Leader or this player can edit their score">&#128274; Locked</span>` : "";
+
     return `
-      <div class="team-score-card ${evalScore.capped ? "is-capped" : ""}">
+      <div class="team-score-card ${evalScore.capped ? "is-capped" : ""} ${!canEdit ? "is-score-locked" : ""}">
         <div class="team-card-top">
           <div>
-            <div class="team-name">${escapeHtml(team.name)}</div>
+            <div class="team-name">${escapeHtml(team.name)} ${hcpBadge}${strokeDots}${lockPill}</div>
             ${team.members ? `<div class="team-members">${escapeHtml(team.members)}</div>` : ""}
           </div>
-          <div class="team-running-pill ${runClass}">${toParStr} (${summary?.gross || 0})</div>
+          <div class="team-running-pill ${runClass}">${toParStr} (${runTotal}${isNetMode ? " net" : ""})</div>
         </div>
         <div class="stepper-row">
-          <button type="button" class="btn-stroke" data-step-team="${team.id}" data-delta="-1" aria-label="Decrease score for ${escapeHtml(team.name)}">&minus;</button>
+          <button type="button" class="btn-stroke" data-step-team="${team.id}" data-delta="-1" ${!canEdit ? "disabled" : ""} aria-label="Decrease score for ${escapeHtml(team.name)}">&minus;</button>
           <div class="score-display-box">
             <div class="score-big-num">${displayNum}</div>
             ${subHtml}
           </div>
-          <button type="button" class="btn-stroke btn-stroke-plus" data-step-team="${team.id}" data-delta="1" aria-label="Increase score for ${escapeHtml(team.name)}">+</button>
+          <button type="button" class="btn-stroke btn-stroke-plus" data-step-team="${team.id}" data-delta="1" ${!canEdit ? "disabled" : ""} aria-label="Increase score for ${escapeHtml(team.name)}">+</button>
         </div>
-        ${!evalScore.entered ? `<button type="button" class="btn-par-quick" data-quick-par="${team.id}">Card Par (${par})</button>` : ""}
+        ${!evalScore.entered && canEdit ? `<button type="button" class="btn-par-quick" data-quick-par="${team.id}">Card Par (${par})</button>` : ""}
       </div>
     `;
   }).join("");
@@ -635,6 +698,10 @@ function stepTeamScore(teamId, delta) {
   }
   const team = state.teams.find((t) => t.id === teamId);
   if (!team) return;
+  if (!canEditTeamScore(liveRoom, team, currentDeviceId)) {
+    showToast("Score locked: only the Group Leader or this player can edit.");
+    return;
+  }
 
   const par = state.pars[hole - 1] || 4;
   const capMax = getHoleCap(par, state.capRule);
@@ -658,6 +725,7 @@ function stepTeamScore(teamId, delta) {
   }
 
   saveState();
+  syncLiveRoomScores();
   renderScoreView();
 }
 
@@ -669,8 +737,13 @@ function setQuickPar(teamId) {
   }
   const team = state.teams.find((t) => t.id === teamId);
   if (!team) return;
+  if (!canEditTeamScore(liveRoom, team, currentDeviceId)) {
+    showToast("Score locked: only the Group Leader or this player can edit.");
+    return;
+  }
   team.scores[hole] = state.pars[hole - 1] || 4;
   saveState();
+  syncLiveRoomScores();
   renderScoreView();
 }
 
@@ -1049,6 +1122,7 @@ function renderGpsHud(metrics) {
 // VIEW 3: LEADERBOARD & 19TH HOLE
 function renderBoardView() {
   renderTopBar();
+  renderBoardPassLifecycle();
   const courseLabel = resolveOutingCourseName(state);
   const capLabel = CAP_RULES[state.capRule]?.shortLabel || "Double Par";
 
@@ -1056,23 +1130,32 @@ function renderBoardView() {
   document.getElementById("board-meta-line").textContent = `${courseLabel} | ${state.holesCount} Holes | Cap: ${capLabel}`;
   document.getElementById("board-format-badge").textContent = FORMAT_LABELS[state.format] || "Party Scramble";
 
+  const isNetMode = state.scoringMode === "net";
+  syncScoringModeToggles();
+  const totalColHead = document.getElementById("board-total-col-head");
+  if (totalColHead) {
+    totalColHead.textContent = isNetMode ? "Net" : "Gross";
+  }
+
   const { rows, skins } = computeLeaderboard(state);
 
   const tbody = document.getElementById("leaderboard-tbody");
   tbody.innerHTML = rows
     .map((r) => {
+      const shownToPar = r.displayToPar;
       const toParCls =
-        r.toPar === null ? "score-even" : r.toPar < 0 ? "score-under" : r.toPar > 0 ? "score-over" : "score-even";
+        shownToPar === null ? "score-even" : shownToPar < 0 ? "score-under" : shownToPar > 0 ? "score-over" : "score-even";
+      const hcpPill = r.handicap > 0 ? ` <span class="hcp-pill">HCP ${r.handicap}</span>` : "";
       return `
         <tr>
           <td><strong>${escapeHtml(r.rank)}</strong></td>
           <td>
-            <strong>${escapeHtml(r.name)}</strong>
+            <strong>${escapeHtml(r.name)}</strong>${hcpPill}
             ${r.members ? `<div class="team-members">${escapeHtml(r.members)}</div>` : ""}
           </td>
           <td class="num">${r.holesPlayed || "-"}</td>
-          <td class="num">${r.holesPlayed ? r.gross : "-"}</td>
-          <td class="num ${toParCls}">${formatToPar(r.toPar)}</td>
+          <td class="num">${r.holesPlayed ? r.displayTotal : "-"}</td>
+          <td class="num ${toParCls}">${formatToPar(shownToPar)}</td>
           <td class="num">${state.sideGames.skins ? r.skins : "-"}</td>
         </tr>
       `;
@@ -1135,20 +1218,39 @@ function renderBoardView() {
   });
   html += `<td>${totalPar}</td></tr>`;
 
+  html += `<tr class="si-row"><td class="sticky-col">SI</td>`;
+  holesArr.forEach((h) => {
+    html += `<td>${getHoleStrokeIndex(state, h)}</td>`;
+  });
+  html += `<td>&ndash;</td></tr>`;
+
   state.teams.forEach((team) => {
+    const hcp = normalizeHandicap(team.handicap);
     let total = 0;
     let played = 0;
-    html += `<tr><td class="sticky-col">${escapeHtml(team.name)}</td>`;
+    const hcpLabel = hcp > 0 ? ` <span class="hcp-mini">(${hcp})</span>` : "";
+    html += `<tr><td class="sticky-col">${escapeHtml(team.name)}${hcpLabel}</td>`;
     holesArr.forEach((h) => {
       const par = state.pars[h - 1] || 4;
+      const si = getHoleStrokeIndex(state, h);
+      const strokesRec = getStrokesReceived(hcp, si);
+      const dotsHtml = strokesRec > 0 ? `<span class="cell-stroke-dots" aria-hidden="true">${"•".repeat(strokesRec)}</span>` : "";
       const ev = evaluateHoleScore(team.scores[h], par, state.capRule);
       if (!ev.entered) {
-        html += `<td>-</td>`;
+        html += `<td class="score-cell">${dotsHtml}-</td>`;
       } else {
-        total += ev.effective;
+        const val = isNetMode ? Math.max(1, ev.effective - strokesRec) : ev.effective;
+        total += val;
         played += 1;
-        const cls = ev.capped ? "cell-capped" : ev.effective < par ? "cell-under" : "";
-        html += `<td class="${cls}" title="${ev.capped ? "Capped at stroke limit" : ""}">${ev.effective}</td>`;
+        const cls = ev.capped ? "score-cell cell-capped" : val < par ? "score-cell cell-under" : "score-cell";
+        const tip = isNetMode && strokesRec > 0
+          ? `Gross ${ev.effective}, Net ${val} (-${strokesRec} HCP)`
+          : ev.capped
+            ? "Capped at stroke limit"
+            : strokesRec > 0
+              ? `Receives ${strokesRec} stroke${strokesRec === 1 ? "" : "s"}`
+              : "";
+        html += `<td class="${cls}" title="${tip}">${dotsHtml}${val}</td>`;
       }
     });
     html += `<td><strong>${played ? total : "-"}</strong></td></tr>`;
@@ -1177,6 +1279,9 @@ function renderBoardView() {
 
 // VIEW 4: OUTING SETUP & 1ST-TEE QR
 function buildShareUrl(includeScores) {
+  if (!includeScores && liveRoom && liveRoom.roomCode) {
+    return buildRoomJoinUrl(liveRoom.roomCode);
+  }
   const encoded = encodeOutingSharePayload(state, includeScores);
   const base = `${window.location.origin}${window.location.pathname}`;
   const safeBase = base.startsWith("http") ? base : "https://strokelimit.com/";
@@ -1431,7 +1536,13 @@ function renderOutingView() {
       <div class="team-edit-row" data-team-row="${team.id}">
         <div class="team-edit-fields">
           <input type="text" data-edit-team-name="${team.id}" maxlength="32" value="${escapeHtml(team.name)}" placeholder="Team / Player ${idx + 1}" />
-          <input type="text" data-edit-team-members="${team.id}" maxlength="40" value="${escapeHtml(team.members || "")}" placeholder="Golfers (e.g. Matt / Mike)" />
+          <div class="team-edit-subrow">
+            <input type="text" data-edit-team-members="${team.id}" maxlength="40" value="${escapeHtml(team.members || "")}" placeholder="Golfers (e.g. Matt / Mike)" />
+            <label class="hcp-input-wrap" title="Player or Team Handicap (0-54)">
+              <span>HCP</span>
+              <input type="number" data-edit-team-hcp="${team.id}" min="0" max="54" step="1" inputmode="numeric" value="${normalizeHandicap(team.handicap)}" aria-label="Handicap for ${escapeHtml(team.name)}" />
+            </label>
+          </div>
         </div>
         ${state.teams.length > 1 ? `<button type="button" class="btn-remove-team" data-remove-team="${team.id}" aria-label="Remove ${escapeHtml(team.name)}">&times;</button>` : ""}
       </div>
@@ -1440,6 +1551,7 @@ function renderOutingView() {
     .join("");
 
   renderQrCode();
+  ensureHostLobbyAndRender();
   updatePwaInstallUi();
 }
 
@@ -2178,6 +2290,7 @@ function bindEvents() {
       id: `t${Date.now().toString(36)}`,
       name: `Group ${String.fromCharCode(64 + Math.min(26, nextNum))} (Cart ${nextNum})`,
       members: "",
+      handicap: 0,
       scores: {}
     });
     saveState();
@@ -2200,6 +2313,16 @@ function bindEvents() {
       const team = state.teams.find((t) => t.id === memInput.dataset.editTeamMembers);
       if (team) {
         team.members = memInput.value;
+        saveState();
+        renderQrCode();
+      }
+      return;
+    }
+    const hcpInput = e.target.closest("[data-edit-team-hcp]");
+    if (hcpInput) {
+      const team = state.teams.find((t) => t.id === hcpInput.dataset.editTeamHcp);
+      if (team) {
+        team.handicap = normalizeHandicap(hcpInput.value);
         saveState();
         renderQrCode();
       }
@@ -2418,7 +2541,350 @@ function bindEvents() {
       }, 650);
     } else {
       feedback.classList.remove("is-ok");
-      feedback.textContent = "Code not recognized. Check your tournament flyer, confirmation email, or pick a pass above.";
+      feedback.textContent = "Invalid unlock code. Check your receipt or email and try again.";
+    }
+  });
+
+  // Scoring Mode (Gross / Net) toggles
+  document.querySelectorAll("[data-scoring-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.dataset.scoringMode === "net" ? "net" : "gross";
+      state.scoringMode = mode;
+      saveState();
+      syncScoringModeToggles();
+      if (activeView === "score") renderScoreView();
+      if (activeView === "board") renderBoardView();
+    });
+  });
+
+  // Mully Mascot + Rotating Golf Quote Bar
+  initMullyMascot();
+  initGolfQuoteBar();
+}
+
+function syncScoringModeToggles() {
+  const mode = state.scoringMode === "net" ? "net" : "gross";
+  document.querySelectorAll("[data-scoring-mode]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.scoringMode === mode);
+  });
+}
+
+// =========================================================================
+// MULLY MASCOT: First-Time Tour + Interactive Chat Drawer ("Ask Mully")
+// =========================================================================
+// Optional Cloud Run / Gemini Flash-Lite proxy endpoint. Leave null for $0 offline mode.
+const MULLY_API_URL = null;
+const MULLY_SEEN_KEY = "slg_mully_seen";
+
+const MULLY_POOLS = {
+  golf: [
+    "If you hit it into the trees, remember: trees are 90% air. So is a screen door. Punch it anyway.",
+    "Never lay up. Nobody ever told a great story at the 19th hole about a 7-iron to 110 yards.",
+    "Buy a new driver. It is definitely the arrow, never the archer.",
+    "Why chip it close when you can blade a 60-degree wedge across the green into the parking lot?",
+    "Never up, never in. Hit every 4-foot downhill putt like it owes you money.",
+    "Pull driver on the narrow 310-yard par 4. The fairway is just a polite suggestion.",
+    "Switch to a brand-new Pro V1 right before the island green. Show the lake you are not afraid.",
+    "Take one less club than you need and swing 115%. Your buddies will respect the ambition.",
+    "Plumb-bob every putt for 30 seconds, then hit it straight through the break anyway."
+  ],
+  life: [
+    "Always take the cart path bounce. Good luck is just bad geometry working in your favor.",
+    "A breakfast ball does not count if you have not finished your coffee yet.",
+    "Never trust a golfer who says 'I don't usually play like this' on the first tee.",
+    "A bad day on the golf course still beats a good day answering emails. Unless you lose six balls before the turn.",
+    "Always buy the first round at the clubhouse if you hit the stroke limit twice. It builds character.",
+    "Keep your head down, left arm straight, weight forward, shallow the club, and relax. Applies to taxes too."
+  ],
+  roast: [
+    "Your swing has more moving parts than a 1994 lawnmower, and about the same accuracy.",
+    "I have seen better course management from a goose defending a pond.",
+    "Good news: your ball is in play. Bad news: it is on the 14th fairway and we are playing Hole 6.",
+    "You do not have a slice, friend. You have a boomerang with commitment issues.",
+    "At least you are getting your money's worth out of the course — you have seen every square inch of the rough.",
+    "Your practice swing is PGA Tour. Your real swing is a cry for help."
+  ],
+  joke: [
+    "Why did the golfer bring two pairs of pants? In case he got a hole in one. (Yes, I am proud of that.)",
+    "What is the difference between a bad golfer and a bad skydiver? A bad golfer goes whack... 'dang!' A bad skydiver goes 'dang!'... whack.",
+    "I asked my caddie if I could get there with a 5-iron. He said, 'Eventually.'",
+    "Golf is the only sport where a 40-year-old man will spend $600 on a driver to hit a $4 ball into a pond.",
+    "My buddy asked how to shave five strokes off his game. I told him to skip the par 3s.",
+    "Why is golf called golf? Because all the other four-letter words were already taken."
+  ]
+};
+
+const mullyPoolCursor = { golf: 0, life: 0, roast: 0, joke: 0 };
+const mullyHistory = [];
+
+function pickFromMullyPool(key) {
+  const pool = MULLY_POOLS[key] || MULLY_POOLS.golf;
+  const idx = mullyPoolCursor[key] % pool.length;
+  mullyPoolCursor[key] = idx + 1;
+  return pool[idx];
+}
+
+function getMullyOfflineReply(rawInput) {
+  const q = String(rawInput || "").trim().toLowerCase();
+
+  // App Help: Handicap & Net Scoring
+  if (/\b(handicap|hcp|net|stroke index|dots?|strokes received)\b/.test(q)) {
+    return "Easy one. Go to the Outing tab, punch each player's HCP (0–54) into Teams & Players, then flip the Gross / Net toggle on the Scorecard or Board. Gold dots (•) show which holes get strokes using USGA Stroke Index.";
+  }
+  // App Help: Stroke Limit / Caps
+  if (/\b(cap|limit|double par|triple|max 8|pace|pick up)\b/.test(q)) {
+    return "Stroke Limit caps keep your group moving before dark. Set Double Par (6/8/10), Triple Max (+3), Max 8, or Cap Off in the Outing tab. Hit the cap, pick it up, and save your dignity.";
+  }
+  // App Help: QR / Sharing / Sync
+  if (/\b(qr|share|sync|join|cart|link|scan)\b/.test(q)) {
+    return "Tap QR Share in the top bar (or the Outing tab). Your buddies point their camera at it and load your course, teams, and caps in 3 seconds — zero app store download. Check 'Include current hole scores' for Cart Sync.";
+  }
+  // App Help: GPS / Courses / Yardages
+  if (/\b(gps|yard|pin|drive|layup|map|course|satellite|search)\b/.test(q)) {
+    return "The GPS tab is 100% free. Tap Locate Me for live yards to the pin, tap the map to drop a layup point, or use Worldwide Course Finder to load any course on earth with offline caching.";
+  }
+  // App Help: Skins / Side Games
+  if (/\b(skin|ctp|closest|long drive|side game|honors)\b/.test(q)) {
+    return "Toggle Skins (with optional Carry-Over), Closest to Pin (Par 3s), and Longest Drive (Par 4/5s) in the Outing tab. Log winners right on each hole and settle up on the Board tab.";
+  }
+  // App Help: Pass / Pricing
+  if (/\b(pass|price|cost|free|unlock|pay|season|outing|voucher)\b/.test(q)) {
+    return "Holes 1–3 and the live GPS rangefinder are free forever. Unlock all 18 holes with a $9.99 Single Outing Pass ($2.50/player in a foursome) or lock in the $39/yr Founding Golfer Season Pass.";
+  }
+  // General App Help chip
+  if (/\b(app help|help|how do i|how does|tutorial|guide)\b/.test(q)) {
+    return "Here is the 10-second caddie brief: Outing tab sets your course, HCP, and stroke cap; Score tab tracks holes with Gross/Net; GPS tab gives free satellite yardages; Board tab builds your 19th-Hole PNG scorecard. Ask me about Handicap, QR, Caps, or GPS!";
+  }
+  // Category chips & keywords
+  if (/\b(roast|insult|burn|trash talk|my game|suck|terrible)\b/.test(q)) {
+    return pickFromMullyPool("roast");
+  }
+  if (/\b(joke|laugh|funny|pun)\b/.test(q)) {
+    return pickFromMullyPool("joke");
+  }
+  if (/\b(life|work|boss|marriage|money|tax|coffee)\b/.test(q)) {
+    return pickFromMullyPool("life");
+  }
+  if (/\b(golf|swing|slice|hook|putt|chip|driver|wedge|bunker|sand|water|tree|advice)\b/.test(q)) {
+    return pickFromMullyPool("golf");
+  }
+
+  // Default dry exasperated Mully reply
+  return `${pickFromMullyPool("golf")} (Also, if you need help with Handicap, Caps, QR, or GPS, just ask.)`;
+}
+
+function appendMullyMessage(sender, text) {
+  const log = document.getElementById("mully-chat-log");
+  if (!log) return;
+  const bubble = document.createElement("div");
+  bubble.className = `mully-msg mully-msg-${sender}`;
+  bubble.textContent = text;
+  log.appendChild(bubble);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function sendMullyPrompt(promptText) {
+  const cleaned = String(promptText || "").trim();
+  if (!cleaned) return;
+
+  appendMullyMessage("user", cleaned);
+  mullyHistory.push({ role: "user", text: cleaned });
+
+  let reply = null;
+  if (MULLY_API_URL) {
+    try {
+      const res = await fetch(MULLY_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: cleaned, history: mullyHistory.slice(-6) })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data.reply === "string" && data.reply.trim()) {
+          reply = data.reply.trim();
+        }
+      }
+    } catch {
+      // Fall back cleanly to offline personality engine
+    }
+  }
+
+  if (!reply) {
+    reply = getMullyOfflineReply(cleaned);
+  }
+
+  mullyHistory.push({ role: "mully", text: reply });
+  appendMullyMessage("mully", reply);
+}
+
+function openMullyModal(mode = "chat") {
+  const modal = document.getElementById("mully-modal");
+  const tourPanel = document.getElementById("mully-tour-panel");
+  const advicePanel = document.getElementById("mully-advice-panel");
+  if (!modal || !tourPanel || !advicePanel) return;
+
+  if (mode === "tour") {
+    tourPanel.classList.remove("hidden");
+    advicePanel.classList.add("hidden");
+  } else {
+    tourPanel.classList.add("hidden");
+    advicePanel.classList.remove("hidden");
+    const log = document.getElementById("mully-chat-log");
+    if (log && log.children.length === 0) {
+      appendMullyMessage(
+        "mully",
+        "Alright, what are we dealing with today? Tap a button below or ask me about Handicap, Stroke Caps, QR sharing, or why your slice has its own zip code."
+      );
+    }
+  }
+  modal.classList.remove("hidden");
+}
+
+function closeMullyModal() {
+  const modal = document.getElementById("mully-modal");
+  if (modal) modal.classList.add("hidden");
+  try {
+    localStorage.setItem(MULLY_SEEN_KEY, "1");
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function initMullyMascot() {
+  const fab = document.getElementById("btn-mully-fab");
+  const modal = document.getElementById("mully-modal");
+  const closeBtn = document.getElementById("btn-close-mully-modal");
+  const tourDoneBtn = document.getElementById("btn-mully-tour-done");
+  const tourAdviceBtn = document.getElementById("btn-mully-tour-advice");
+  const showTourBtn = document.getElementById("btn-mully-show-tour");
+  const chatForm = document.getElementById("mully-chat-form");
+  const chatInput = document.getElementById("mully-chat-input");
+  const chipsWrap = document.getElementById("mully-chips");
+  const statusNote = document.getElementById("mully-status-note");
+
+  if (statusNote) {
+    statusNote.textContent = MULLY_API_URL ? "Clubhouse Caddie · Live AI" : "Clubhouse Caddie · Offline Ready";
+  }
+
+  if (fab) {
+    fab.addEventListener("click", () => openMullyModal("chat"));
+  }
+  if (closeBtn) {
+    closeBtn.addEventListener("click", closeMullyModal);
+  }
+  if (modal) {
+    modal.addEventListener("click", (e) => {
+      if (e.target.id === "mully-modal") closeMullyModal();
+    });
+  }
+  if (tourDoneBtn) {
+    tourDoneBtn.addEventListener("click", closeMullyModal);
+  }
+  if (tourAdviceBtn) {
+    tourAdviceBtn.addEventListener("click", () => {
+      try {
+        localStorage.setItem(MULLY_SEEN_KEY, "1");
+      } catch {
+        // ignore
+      }
+      openMullyModal("chat");
+      sendMullyPrompt("Bad Golf Advice");
+    });
+  }
+  if (showTourBtn) {
+    showTourBtn.addEventListener("click", () => openMullyModal("tour"));
+  }
+  if (chipsWrap) {
+    chipsWrap.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-mully-prompt]");
+      if (!chip) return;
+      sendMullyPrompt(chip.dataset.mullyPrompt);
+    });
+  }
+  if (chatForm && chatInput) {
+    chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = "";
+      sendMullyPrompt(text);
+    });
+  }
+
+  // First-time user welcome tour (non-intrusive slight delay)
+  let seen = false;
+  try {
+    seen = localStorage.getItem(MULLY_SEEN_KEY) === "1";
+  } catch {
+    seen = true;
+  }
+  if (!seen) {
+    setTimeout(() => {
+      openMullyModal("tour");
+    }, 900);
+  }
+}
+
+// =========================================================================
+// SUBTLE ROTATING GOLF QUOTE BAR
+// =========================================================================
+const GOLF_QUOTES = [
+  { text: "Golf is a good walk spoiled.", author: "Mark Twain" },
+  { text: "The most important shot in golf is the next one.", author: "Ben Hogan" },
+  { text: "Golf is deceptively simple and endlessly complicated.", author: "Arnold Palmer" },
+  { text: "If you drink, don't drive. Don't even putt.", author: "Dean Martin" },
+  { text: "The uglier a man's legs are, the better he plays golf.", author: "H.G. Wells" },
+  { text: "I have a tip that can take five strokes off anyone's game: it's called an eraser.", author: "Arnold Palmer" },
+  { text: "Golf is a game in which you yell 'fore,' shoot six, and write down five.", author: "Paul Harvey" },
+  { text: "Success in golf depends less on strength of body than upon strength of mind and character.", author: "Arnold Palmer" },
+  { text: "If you watch a game, it's fun. If you play it, it's recreation. If you work at it, it's golf.", author: "Bob Hope" },
+  { text: "It takes a lot of balls to golf the way I do.", author: "Clubhouse Wisdom" },
+  { text: "Never throw a club farther than you are willing to walk.", author: "1st-Tee Proverb" },
+  { text: "Pick up at Double Par and buy the next round at the 19th hole.", author: "Stroke Limit Golf" }
+];
+
+function initGolfQuoteBar() {
+  const bar = document.getElementById("golf-quote-bar");
+  const textEl = document.getElementById("golf-quote-text");
+  const authorEl = document.getElementById("golf-quote-author");
+  if (!bar || !textEl || !authorEl) return;
+
+  let idx = Math.floor(Math.random() * GOLF_QUOTES.length);
+
+  const renderQuote = (animate = false) => {
+    const q = GOLF_QUOTES[idx % GOLF_QUOTES.length];
+    if (animate) {
+      bar.classList.add("is-fading");
+      setTimeout(() => {
+        textEl.textContent = q.text;
+        authorEl.textContent = `\u2014 ${q.author}`;
+        bar.classList.remove("is-fading");
+      }, 180);
+    } else {
+      textEl.textContent = q.text;
+      authorEl.textContent = `\u2014 ${q.author}`;
+    }
+  };
+
+  const advance = () => {
+    idx = (idx + 1) % GOLF_QUOTES.length;
+    renderQuote(true);
+  };
+
+  renderQuote(false);
+  let timer = setInterval(advance, 15000);
+
+  const handleTap = () => {
+    clearInterval(timer);
+    advance();
+    timer = setInterval(advance, 15000);
+  };
+
+  bar.addEventListener("click", handleTap);
+  bar.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handleTap();
     }
   });
 }
@@ -2432,15 +2898,333 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// =========================================================================
+// LIVE LOBBY, GUEST JOIN, WAITING ROOM, SCORE-EDIT LOCK & PASS LIFECYCLE
+// =========================================================================
+
+async function syncLiveRoomScores() {
+  if (!liveRoom || !liveRoom.roomCode) return;
+  const updated = {
+    ...liveRoom,
+    outingName: state.outingName,
+    passType: resolvePassType(state),
+    passUnlocked: Boolean(state.passUnlocked),
+    passTier: state.passTier || null,
+    teams: state.teams,
+    honors: state.honors
+  };
+  liveRoom = await saveRoom(updated);
+}
+
+function applyIncomingRoomState(room) {
+  if (!room || !room.roomCode) return;
+  liveRoom = room;
+  state.roomCode = room.roomCode;
+
+  if (room.outingName) state.outingName = room.outingName;
+  if (room.courseId) state.courseId = room.courseId;
+  if (room.holesCount) state.holesCount = room.holesCount;
+  if (room.startingHole) state.startingHole = room.startingHole;
+  if (room.format) state.format = room.format;
+  if (room.capRule) state.capRule = room.capRule;
+  if (Array.isArray(room.pars) && room.pars.length === 18) state.pars = room.pars;
+  if (room.sideGames) state.sideGames = { ...state.sideGames, ...room.sideGames };
+  if (room.honors) state.honors = { ...state.honors, ...room.honors };
+  if (room.passUnlocked) {
+    state.passUnlocked = true;
+    state.passTier = room.passTier || state.passTier || "outing";
+  }
+  if (Array.isArray(room.teams) && room.teams.length > 0) {
+    state.teams = room.teams;
+  }
+  saveState();
+
+  // Auto-transition guest from Waiting Room into Live Scorecard the instant Host hits Start Round
+  if (activeView === "guest-waiting" && room.status === "active") {
+    showToast("Round started! Live scorecard is open.");
+    switchView("score");
+    return;
+  }
+
+  if (activeView === "outing") {
+    renderHostLobbyCard();
+    renderQrCode();
+  } else if (activeView === "score") {
+    renderScoreView();
+  } else if (activeView === "board") {
+    renderBoardView();
+  } else if (activeView === "guest-join") {
+    const titleEl = document.getElementById("guest-join-outing-title");
+    if (titleEl && room.outingName) titleEl.textContent = room.outingName;
+  } else if (activeView === "guest-waiting") {
+    const titleEl = document.getElementById("waiting-outing-title");
+    if (titleEl && room.outingName) titleEl.textContent = room.outingName;
+  }
+}
+
+async function attachRoomSubscription(roomCode) {
+  if (typeof liveRoomUnsub === "function") {
+    liveRoomUnsub();
+    liveRoomUnsub = null;
+  }
+  liveRoomUnsub = await subscribeToRoom(roomCode, (updatedRoom) => {
+    applyIncomingRoomState(updatedRoom);
+  });
+}
+
+async function ensureHostLobbyAndRender() {
+  if (!liveRoom || !liveRoom.roomCode) {
+    const courseName = resolveOutingCourseName(state);
+    liveRoom = await createHostLobby(state, courseName);
+    state.roomCode = liveRoom.roomCode;
+    saveState();
+    await attachRoomSubscription(liveRoom.roomCode);
+    renderQrCode();
+  }
+  renderHostLobbyCard();
+}
+
+function renderHostLobbyCard() {
+  const codeEl = document.getElementById("lobby-room-code");
+  const badgeEl = document.getElementById("lobby-pass-badge");
+  const syncEl = document.getElementById("lobby-sync-mode-pill");
+  const countEl = document.getElementById("lobby-guest-count");
+  const listEl = document.getElementById("lobby-guest-list");
+  const startBtn = document.getElementById("btn-lobby-start-round");
+  const statusCopy = document.getElementById("lobby-status-copy");
+  if (!codeEl || !listEl) return;
+
+  const room = liveRoom;
+  if (!room) return;
+
+  codeEl.textContent = room.roomCode;
+  const passType = resolvePassType(state);
+  const badge = getPassLifecycleBadge(passType, room.status);
+  if (badgeEl) {
+    badgeEl.textContent = badge.label;
+    badgeEl.className = `live-pass-badge tone-${badge.tone}`;
+  }
+  if (syncEl) {
+    syncEl.textContent = isFirebaseConfigured() ? "Firestore Live Sync" : "Local Sync Ready";
+  }
+
+  const guests = Array.isArray(room.guests) ? room.guests : [];
+  if (countEl) countEl.textContent = String(guests.length);
+
+  if (guests.length === 0) {
+    listEl.innerHTML = `<div class="lobby-guest-empty">No guests scanned in yet. Have your crew scan the 1st-Tee QR code below.</div>`;
+  } else {
+    listEl.innerHTML = guests
+      .map((g) => {
+        const cartOpts = ["Cart 1", "Cart 2", "Cart 3", "Cart 4"]
+          .map((c) => `<option value="${c}" ${g.cartGroup === c ? "selected" : ""}>${c}</option>`)
+          .join("");
+        const emailMeta = g.email ? ` · ${escapeHtml(g.email)}` : "";
+        return `
+          <div class="lobby-guest-row">
+            <div class="lobby-guest-info">
+              <strong>${escapeHtml(g.name)}</strong>
+              <span class="lobby-guest-meta">HCP ${normalizeHandicap(g.handicap)}${emailMeta}</span>
+            </div>
+            <select class="lobby-cart-select" data-guest-cart="${escapeHtml(g.id)}" aria-label="Assign cart for ${escapeHtml(g.name)}">
+              ${cartOpts}
+            </select>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  if (startBtn && statusCopy) {
+    if (room.status === "active") {
+      startBtn.textContent = "Round Active — Go to Live Scorecard";
+      statusCopy.textContent = `Round started${room.startedAt ? ` at ${new Date(room.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}. All connected phones are live on the scorecard.`;
+    } else if (room.status === "completed") {
+      startBtn.textContent = "Round Completed — View 19th-Hole Report";
+      statusCopy.textContent = "This outing has been finalized at the 19th-Hole Report.";
+    } else {
+      startBtn.textContent = "Start Round (Open Live Scorecard)";
+      statusCopy.textContent = "Flash the QR code below so your group joins free on their phones. Assign carts as they arrive, then hit Start Round to open everyone's live scorecard.";
+    }
+  }
+}
+
+function renderBoardPassLifecycle() {
+  const btn = document.getElementById("btn-finalize-19th-hole");
+  const note = document.getElementById("board-pass-lifecycle-note");
+  if (!btn || !note) return;
+
+  if (!liveRoom || !liveRoom.roomCode) {
+    btn.classList.add("hidden");
+    note.classList.add("hidden");
+    return;
+  }
+
+  const isHost = !liveRoom.hostDeviceId || liveRoom.hostDeviceId === currentDeviceId;
+  const passType = liveRoom.passType || resolvePassType(state);
+  const badge = getPassLifecycleBadge(passType, liveRoom.status);
+
+  note.classList.remove("hidden");
+  note.textContent = `${liveRoom.roomCode} · ${badge.label}${liveRoom.status === "completed" ? " · 19th-Hole Report Finalized" : ""}`;
+
+  if (isHost && liveRoom.status !== "completed") {
+    btn.classList.remove("hidden");
+  } else {
+    btn.classList.add("hidden");
+  }
+}
+
+function bindLiveSyncEvents() {
+  // Host Lobby: Start Round
+  const startBtn = document.getElementById("btn-lobby-start-round");
+  if (startBtn) {
+    startBtn.addEventListener("click", async () => {
+      if (liveRoom?.status === "completed") {
+        switchView("board");
+        return;
+      }
+      const courseName = resolveOutingCourseName(state);
+      const code = liveRoom?.roomCode || state.roomCode || generateRoomCode();
+      liveRoom = await startHostRound(code, state, courseName);
+      state.roomCode = liveRoom.roomCode;
+      saveState();
+      renderHostLobbyCard();
+      showToast("Round started! All connected phones are now live.");
+      switchView("score");
+    });
+  }
+
+  // Host Lobby: Generate New Room Code
+  const newCodeBtn = document.getElementById("btn-lobby-new-code");
+  if (newCodeBtn) {
+    newCodeBtn.addEventListener("click", async () => {
+      state.roomCode = generateRoomCode();
+      liveRoom = null;
+      saveState();
+      await ensureHostLobbyAndRender();
+      renderQrCode();
+      showToast(`New 1st-Tee Lobby created: ${liveRoom.roomCode}`);
+    });
+  }
+
+  // Host Lobby: Assign guest cart pairings
+  const guestListEl = document.getElementById("lobby-guest-list");
+  if (guestListEl) {
+    guestListEl.addEventListener("change", async (e) => {
+      const sel = e.target.closest("[data-guest-cart]");
+      if (!sel || !liveRoom?.roomCode) return;
+      const updated = await assignGuestCart(liveRoom.roomCode, sel.dataset.guestCart, sel.value);
+      if (updated) {
+        liveRoom = updated;
+        state.teams = updated.teams;
+        saveState();
+        renderHostLobbyCard();
+        showToast(`Assigned to ${sel.value}.`);
+      }
+    });
+  }
+
+  // Guest Join Form (?join=SLG-XXXX)
+  const guestForm = document.getElementById("form-guest-join");
+  if (guestForm) {
+    guestForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nameInput = document.getElementById("input-guest-name");
+      const emailInput = document.getElementById("input-guest-email");
+      const hcpInput = document.getElementById("input-guest-hcp");
+      const name = (nameInput?.value || "").trim();
+      if (!name) {
+        showToast("Please enter your name to join.");
+        return;
+      }
+      const email = (emailInput?.value || "").trim();
+      const handicap = Number(hcpInput?.value || 0);
+      const roomCode = pendingGuestRoomCode || liveRoom?.roomCode || "SLG-0000";
+
+      const { room } = await joinRoomAsGuest(roomCode, { name, email, handicap });
+      applyIncomingRoomState(room);
+      await attachRoomSubscription(room.roomCode);
+
+      const waitCodeEl = document.getElementById("waiting-room-code");
+      if (waitCodeEl) waitCodeEl.textContent = room.roomCode;
+      const waitTitleEl = document.getElementById("waiting-outing-title");
+      if (waitTitleEl) waitTitleEl.textContent = room.outingName || "1st-Tee Waiting Room";
+
+      const emailBox = document.getElementById("waiting-optional-email-box");
+      const emailSaved = document.getElementById("waiting-email-saved");
+      if (email) {
+        emailBox?.classList.add("hidden");
+        emailSaved?.classList.remove("hidden");
+      } else {
+        emailBox?.classList.remove("hidden");
+        emailSaved?.classList.add("hidden");
+      }
+
+      if (room.status === "active") {
+        showToast(`Welcome, ${name}! Round is already live.`);
+        switchView("score");
+      } else {
+        showToast(`You're in! Waiting on your Group Leader.`);
+        switchView("guest-waiting");
+      }
+    });
+  }
+
+  // Guest Waiting Room optional email form
+  const waitEmailForm = document.getElementById("form-waiting-email");
+  if (waitEmailForm) {
+    waitEmailForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("input-waiting-email");
+      const email = (inp?.value || "").trim();
+      if (!email || !liveRoom?.roomCode) return;
+      await updateGuestEmail(liveRoom.roomCode, email);
+      document.getElementById("waiting-optional-email-box")?.classList.add("hidden");
+      document.getElementById("waiting-email-saved")?.classList.remove("hidden");
+      showToast("Recap email saved!");
+    });
+  }
+
+  // 19th-Hole Finalize Button
+  const finalizeBtn = document.getElementById("btn-finalize-19th-hole");
+  if (finalizeBtn) {
+    finalizeBtn.addEventListener("click", async () => {
+      if (!liveRoom?.roomCode) return;
+      const courseName = resolveOutingCourseName(state);
+      liveRoom = await completeHostRound(liveRoom.roomCode, state, courseName);
+      renderBoardPassLifecycle();
+      showToast("19th-Hole Report finalized! Single-Round Pass completed.");
+    });
+  }
+}
+
+async function initGuestJoinScreen(roomCode) {
+  const codeEl = document.getElementById("guest-join-room-code");
+  if (codeEl) codeEl.textContent = roomCode;
+  const existing = await fetchRoom(roomCode);
+  if (existing) {
+    liveRoom = existing;
+    const titleEl = document.getElementById("guest-join-outing-title");
+    if (titleEl && existing.outingName) titleEl.textContent = existing.outingName;
+  }
+  await attachRoomSubscription(roomCode);
+}
+
 // Boot with smart auto-routing:
+// - ?join=SLG-XXXX -> Guest 1st-Tee Join Screen ("guest-join")
 // - Cold visitors / SEO / Christmas shoppers -> Clubhouse Homepage ("home")
-// - Returning mid-round golfers (1+ recorded score) or ?join= / ?pass= / ?event= arrivals -> Scorecard ("score")
+// - Returning mid-round golfers (1+ recorded score) or legacy ?join= / ?pass= / ?event= arrivals -> Scorecard ("score")
 const urlFlags = handleIncomingUrlParams();
 bindEvents();
-const initialView =
-  urlFlags.hadJoinParam || urlFlags.hadPassParam || urlFlags.hadEventParam || hasRecordedScores(state)
+bindLiveSyncEvents();
+const initialView = urlFlags.hadLiveRoomJoin
+  ? "guest-join"
+  : urlFlags.hadJoinParam || urlFlags.hadPassParam || urlFlags.hadEventParam || hasRecordedScores(state)
     ? "score"
     : "home";
 switchView(initialView, { scroll: false });
+if (urlFlags.hadLiveRoomJoin && pendingGuestRoomCode) {
+  initGuestJoinScreen(pendingGuestRoomCode);
+}
 renderVoucherPreview();
 updatePwaInstallUi();

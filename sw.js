@@ -2,7 +2,7 @@
 // Cache-first for static app shell so offline scoring never breaks on Hole 14.
 // Network-first for map tiles and external CDN assets; live course API calls pass through cleanly.
 
-const CACHE_NAME = "slg-static-v1.8";
+const CACHE_NAME = "slg-static-v2.2";
 const TILE_CACHE_NAME = "slg-tiles-v1.5";
 
 const STATIC_ASSETS = [
@@ -10,6 +10,7 @@ const STATIC_ASSETS = [
   "/index.html",
   "/styles.css",
   "/app.js",
+  "/live-sync.js",
   "/scorecard.js",
   "/qr.js",
   "/gps.js",
@@ -17,8 +18,12 @@ const STATIC_ASSETS = [
   "./course-search.js",
   "/manifest.json",
   "/logo-light.png",
+  "/logo-dark.png",
   "/icon-192.png",
-  "/icon-512.png"
+  "/icon-512.png",
+  "/brand/slg_01_mully_mascot_transparent.png",
+  "/brand/slg_03_varsity_monogram_transparent.png",
+  "/brand/slg_04_pnw_woodblock_patch_transparent.png"
 ];
 
 self.addEventListener("install", (event) => {

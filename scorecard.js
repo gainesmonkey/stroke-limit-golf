@@ -58,10 +58,11 @@ export function createDefaultOuting() {
     },
     pars: course.holes.map((h) => h.par),
     teams: [
-      { id: "t1", name: "Group A (Cart 1)", members: "Matt / Mike", scores: {} },
-      { id: "t2", name: "Group B (Cart 2)", members: "Dave / Chris", scores: {} },
-      { id: "t3", name: "Group C (Cart 3)", members: "Sam / Tyler", scores: {} }
+      { id: "t1", name: "Group A (Cart 1)", members: "Matt / Mike", handicap: 0, scores: {} },
+      { id: "t2", name: "Group B (Cart 2)", members: "Dave / Chris", handicap: 0, scores: {} },
+      { id: "t3", name: "Group C (Cart 3)", members: "Sam / Tyler", handicap: 0, scores: {} }
     ],
+    scoringMode: "gross",
     honors: {
       ctp: {},
       longDrive: {}
@@ -111,6 +112,35 @@ export function formatToPar(diff) {
   if (diff === null || diff === undefined) return "--";
   if (diff === 0) return "E";
   return diff > 0 ? `+${diff}` : `${diff}`;
+}
+
+export function normalizeHandicap(val) {
+  const n = Math.floor(Number(val));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(54, n);
+}
+
+export function getHoleStrokeIndex(outing, holeNum) {
+  const h = Math.max(1, Math.min(18, Number(holeNum) || 1));
+  const customHole = outing?.customCourse?.holes?.[h - 1];
+  if (customHole && Number(customHole.handicap) >= 1 && Number(customHole.handicap) <= 18) {
+    return Number(customHole.handicap);
+  }
+  const course = getCourseById(outing?.courseId);
+  const courseHole = course?.holes?.[h - 1];
+  if (courseHole && Number(courseHole.handicap) >= 1 && Number(courseHole.handicap) <= 18) {
+    return Number(courseHole.handicap);
+  }
+  return h;
+}
+
+export function getStrokesReceived(handicap, holeStrokeIndex) {
+  const hcp = normalizeHandicap(handicap);
+  if (hcp <= 0) return 0;
+  const si = Math.max(1, Math.min(18, Math.floor(Number(holeStrokeIndex) || 18)));
+  const base = Math.floor(hcp / 18);
+  const extra = si <= (hcp % 18) ? 1 : 0;
+  return base + extra;
 }
 
 export function computeSkins(outing) {
@@ -189,8 +219,13 @@ export function computeLeaderboard(outing) {
     }
   });
 
+  const isNetMode = outing.scoringMode === "net";
+
   const rows = outing.teams.map((team) => {
+    const handicap = normalizeHandicap(team.handicap);
     let gross = 0;
+    let net = 0;
+    let strokesReceivedTotal = 0;
     let parPlayed = 0;
     let holesPlayed = 0;
     let cappedHoles = 0;
@@ -199,7 +234,11 @@ export function computeLeaderboard(outing) {
       const par = outing.pars[h - 1] || 4;
       const evalScore = evaluateHoleScore(team.scores[h], par, outing.capRule);
       if (evalScore.entered) {
+        const si = getHoleStrokeIndex(outing, h);
+        const strokesRec = getStrokesReceived(handicap, si);
         gross += evalScore.effective;
+        net += Math.max(1, evalScore.effective - strokesRec);
+        strokesReceivedTotal += strokesRec;
         parPlayed += par;
         holesPlayed += 1;
         if (evalScore.capped) cappedHoles += 1;
@@ -207,14 +246,21 @@ export function computeLeaderboard(outing) {
     }
 
     const toPar = holesPlayed > 0 ? gross - parPlayed : null;
+    const netToPar = holesPlayed > 0 ? net - parPlayed : null;
     return {
       teamId: team.id,
       name: team.name,
       members: team.members,
+      handicap,
       gross,
+      net,
+      strokesReceivedTotal,
       parPlayed,
       holesPlayed,
       toPar,
+      netToPar,
+      displayToPar: isNetMode ? netToPar : toPar,
+      displayTotal: isNetMode ? net : gross,
       cappedHoles,
       skins: skins.totalsByTeam[team.id] || 0,
       ctp: ctpCounts[team.id] || 0,
@@ -226,7 +272,7 @@ export function computeLeaderboard(outing) {
     if (a.holesPlayed === 0 && b.holesPlayed === 0) return a.name.localeCompare(b.name);
     if (a.holesPlayed === 0) return 1;
     if (b.holesPlayed === 0) return -1;
-    if (a.toPar !== b.toPar) return a.toPar - b.toPar;
+    if (a.displayToPar !== b.displayToPar) return a.displayToPar - b.displayToPar;
     if (b.holesPlayed !== a.holesPlayed) return b.holesPlayed - a.holesPlayed;
     return b.skins - a.skins;
   });
@@ -237,7 +283,7 @@ export function computeLeaderboard(outing) {
       row.rank = "-";
       return;
     }
-    if (idx > 0 && rows[idx - 1].holesPlayed > 0 && rows[idx - 1].toPar === row.toPar) {
+    if (idx > 0 && rows[idx - 1].holesPlayed > 0 && rows[idx - 1].displayToPar === row.displayToPar) {
       row.rank = `T${currentRank}`;
       if (!String(rows[idx - 1].rank).startsWith("T")) {
         rows[idx - 1].rank = `T${currentRank}`;
@@ -317,6 +363,7 @@ export function encodeOutingSharePayload(outing, includeScores = false) {
       : "",
     t: outing.teams.slice(0, 8).map((team) => {
       const row = [team.name.slice(0, 22), (team.members || "").slice(0, 22)];
+      const hcp = normalizeHandicap(team.handicap);
       if (includeScores) {
         const scorePairs = [];
         for (let hole = 1; hole <= outing.holesCount; hole += 1) {
@@ -326,6 +373,11 @@ export function encodeOutingSharePayload(outing, includeScores = false) {
           }
         }
         row.push(scorePairs.join(","));
+      } else if (hcp > 0) {
+        row.push("");
+      }
+      if (hcp > 0) {
+        row.push(hcp);
       }
       return row;
     })
@@ -395,6 +447,7 @@ export function decodeOutingSharePayload(encoded) {
       id: `t${idx + 1}`,
       name: String(row[0] || `Group ${idx + 1}`).slice(0, 32),
       members: String(row[1] || "").slice(0, 40),
+      handicap: normalizeHandicap(row[3]),
       scores
     };
   });
