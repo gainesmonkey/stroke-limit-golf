@@ -445,6 +445,8 @@ function switchView(viewName, options = { scroll: true }) {
     renderOutingView();
   } else if (viewName === "shop") {
     renderShopView();
+  } else if (viewName === "season-log") {
+    renderSeasonLogView();
   } else {
     renderScoreView();
   }
@@ -2357,6 +2359,7 @@ function bindEvents() {
     state = createDefaultOuting();
     state.passUnlocked = keepPass;
     state.passTier = keepTier;
+    prefillHostHandicapFromSeasonLog();
     saveState();
     if (rangefinder) rangefinder.loadCourse(getActiveCourse(), state.activeHole, true);
     renderOutingView();
@@ -3193,9 +3196,18 @@ function bindLiveSyncEvents() {
       const courseName = resolveOutingCourseName(state);
       liveRoom = await completeHostRound(liveRoom.roomCode, state, courseName);
       renderBoardPassLifecycle();
+      if (isSeasonPassMember()) {
+        const res = archiveCurrentRoundToSeasonLog({ silent: true });
+        if (res.saved) {
+          showToast("19th-Hole Report finalized & saved to My Season Log!");
+          return;
+        }
+      }
       showToast("19th-Hole Report finalized! Single-Round Pass completed.");
     });
   }
+
+  bindSeasonLogEvents();
 }
 
 async function initGuestJoinScreen(roomCode) {
@@ -3210,11 +3222,491 @@ async function initGuestJoinScreen(roomCode) {
   await attachRoomSubscription(roomCode);
 }
 
+// =========================================================
+// MY SEASON LOG & AUTOMATIC SLG HANDICAP INDEX (YEAR-PASS PERK)
+// =========================================================
+const SEASON_LOG_KEY = "slg_season_log_v1";
+let seasonLogSelectedYear = null;
+const expandedSeasonRoundIds = new Set();
+
+function isSeasonPassMember() {
+  return Boolean(state.passUnlocked && state.passTier === "season");
+}
+
+function loadSeasonLog() {
+  try {
+    const raw = localStorage.getItem(SEASON_LOG_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((r) => r && typeof r === "object" && typeof r.grossTotal === "number")
+      .sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+  } catch {
+    return [];
+  }
+}
+
+function saveSeasonLog(entries) {
+  try {
+    localStorage.setItem(SEASON_LOG_KEY, JSON.stringify(entries));
+  } catch {
+    // Ignore storage quota errors gracefully
+  }
+}
+
+function calcSlgIndexFromList(rounds) {
+  if (!Array.isArray(rounds) || rounds.length === 0) return null;
+  const recent = rounds.slice(0, 20);
+  const diffs = recent
+    .map((r) => {
+      if (typeof r.courseRating === "number" && typeof r.slope === "number" && r.slope > 0) {
+        return ((r.grossTotal - r.courseRating) * 113) / r.slope;
+      }
+      return r.grossTotal - (r.parTotal || 72);
+    })
+    .sort((a, b) => a - b);
+
+  const count = diffs.length;
+  let take = 1;
+  if (count >= 20) take = 8;
+  else if (count === 19) take = 7;
+  else if (count >= 17) take = 6;
+  else if (count >= 15) take = 5;
+  else if (count >= 12) take = 4;
+  else if (count >= 9) take = 3;
+  else if (count >= 6) take = 2;
+
+  const best = diffs.slice(0, take);
+  const avg = best.reduce((acc, v) => acc + v, 0) / best.length;
+  const rawIndex = avg * 0.96;
+  const clamped = Math.max(0.0, Math.min(54.0, rawIndex));
+  return Math.round(clamped * 10) / 10;
+}
+
+function computeSlgHandicapIndex(rounds) {
+  const index = calcSlgIndexFromList(rounds);
+  if (index === null) {
+    return { index: null, previousIndex: null, delta: null };
+  }
+  const previousIndex = rounds.length >= 2 ? calcSlgIndexFromList(rounds.slice(1)) : null;
+  const delta = previousIndex !== null ? Math.round((index - previousIndex) * 10) / 10 : null;
+  return { index, previousIndex, delta };
+}
+
+function prefillHostHandicapFromSeasonLog() {
+  if (!isSeasonPassMember()) return;
+  if (!state?.teams?.[0]) return;
+  if (hasRecordedScores(state)) return;
+  if (normalizeHandicap(state.teams[0].handicap) > 0) return;
+  const rounds = loadSeasonLog();
+  const { index } = computeSlgHandicapIndex(rounds);
+  if (index !== null) {
+    state.teams[0].handicap = Math.round(index);
+  }
+}
+
+function buildSeasonRoundSnapshot() {
+  const holesCount = state.holesCount || 18;
+  const teams = Array.isArray(state.teams) ? state.teams : [];
+  if (!teams.length) return null;
+
+  // Pick the first team/player that has at least one recorded score
+  let primaryTeam = null;
+  for (const t of teams) {
+    const hasScore = Object.values(t.scores || {}).some((v) => v !== "" && v !== null && v !== undefined && Number(v) > 0);
+    if (hasScore) {
+      primaryTeam = t;
+      break;
+    }
+  }
+  if (!primaryTeam) return null;
+
+  const hcp = normalizeHandicap(primaryTeam.handicap);
+  const holes = [];
+  let parTotal = 0;
+  let grossTotal = 0;
+  let netTotal = 0;
+  let holesPlayed = 0;
+
+  for (let h = 1; h <= holesCount; h += 1) {
+    const par = state.pars[h - 1] || 4;
+    const si = getHoleStrokeIndex(state, h);
+    const strokesRec = getStrokesReceived(hcp, si);
+    const ev = evaluateHoleScore(primaryTeam.scores[h], par, state.capRule);
+    if (ev.entered) {
+      const gross = ev.effective;
+      const net = Math.max(1, gross - strokesRec);
+      parTotal += par;
+      grossTotal += gross;
+      netTotal += net;
+      holesPlayed += 1;
+      holes.push({ hole: h, par, si, gross, net });
+    } else {
+      holes.push({ hole: h, par, si, gross: null, net: null });
+    }
+  }
+
+  if (holesPlayed === 0) return null;
+
+  const now = new Date();
+  const course = typeof getActiveCourse === "function" ? getActiveCourse() : null;
+  return {
+    id: `slg_${now.getTime()}_${Math.random().toString(36).slice(2, 7)}`,
+    date: now.toISOString(),
+    year: now.getFullYear(),
+    courseName: resolveOutingCourseName(state),
+    parTotal,
+    strokeLimitLabel: CAP_RULES[state.capRule]?.shortLabel || "Double Par",
+    playerName: primaryTeam.name || "Player 1",
+    handicap: hcp,
+    grossTotal,
+    netTotal,
+    toParGross: grossTotal - parTotal,
+    toParNet: netTotal - parTotal,
+    holesPlayed,
+    courseRating: typeof course?.courseRating === "number" ? course.courseRating : null,
+    slope: typeof course?.slope === "number" ? course.slope : null,
+    holes
+  };
+}
+
+function archiveCurrentRoundToSeasonLog({ silent = false } = {}) {
+  if (!isSeasonPassMember()) {
+    if (!silent) {
+      openPassModal();
+      showToast("My Season Log & SLG Handicap Index are included with the Year Pass ($39/yr).");
+    }
+    return { saved: false, reason: "gated" };
+  }
+
+  const snapshot = buildSeasonRoundSnapshot();
+  if (!snapshot) {
+    if (!silent) {
+      showToast("Enter at least one hole score before saving to My Season Log.");
+    }
+    return { saved: false, reason: "empty" };
+  }
+
+  const existing = loadSeasonLog();
+  const latest = existing[0];
+  const isRecentDuplicate =
+    latest &&
+    latest.courseName === snapshot.courseName &&
+    latest.playerName === snapshot.playerName &&
+    latest.grossTotal === snapshot.grossTotal &&
+    latest.netTotal === snapshot.netTotal &&
+    Math.abs(new Date(snapshot.date).getTime() - new Date(latest.date).getTime()) < 5 * 60 * 1000;
+
+  if (isRecentDuplicate) {
+    existing[0] = { ...snapshot, id: latest.id };
+  } else {
+    existing.unshift(snapshot);
+  }
+
+  saveSeasonLog(existing);
+  const { index } = computeSlgHandicapIndex(existing);
+  if (!silent) {
+    const hcpMsg = index !== null ? ` SLG HCP: ${index.toFixed(1)}` : "";
+    showToast(`Round saved to My Season Log!${hcpMsg}`);
+  }
+  return { saved: true, snapshot, index };
+}
+
+function formatSeasonDate(iso) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  } catch {
+    return iso || "";
+  }
+}
+
+function renderSeasonMiniScorecard(round) {
+  const holes = Array.isArray(round.holes) ? round.holes : [];
+  if (!holes.length) return `<p class="muted-copy">No hole-by-hole data saved.</p>`;
+
+  let html = `<div class="table-scroll"><table class="season-mini-card-table"><thead><tr><th class="sticky-col">Hole</th>`;
+  holes.forEach((h) => {
+    html += `<th>${h.hole}</th>`;
+  });
+  html += `<th>TOT</th></tr></thead><tbody>`;
+
+  html += `<tr><td class="sticky-col">Par</td>`;
+  holes.forEach((h) => {
+    html += `<td>${h.par}</td>`;
+  });
+  html += `<td><strong>${round.parTotal}</strong></td></tr>`;
+
+  html += `<tr><td class="sticky-col">SI</td>`;
+  holes.forEach((h) => {
+    html += `<td>${h.si ?? "-"}</td>`;
+  });
+  html += `<td>&ndash;</td></tr>`;
+
+  html += `<tr><td class="sticky-col">Gross</td>`;
+  holes.forEach((h) => {
+    const cls = h.gross !== null && h.gross < h.par ? "cell-under" : "";
+    html += `<td class="${cls}">${h.gross !== null ? h.gross : "-"}</td>`;
+  });
+  html += `<td><strong>${round.grossTotal}</strong></td></tr>`;
+
+  html += `<tr><td class="sticky-col">Net</td>`;
+  holes.forEach((h) => {
+    const cls = h.net !== null && h.net < h.par ? "cell-under" : "";
+    html += `<td class="${cls}">${h.net !== null ? h.net : "-"}</td>`;
+  });
+  html += `<td><strong>${round.netTotal}</strong></td></tr>`;
+
+  html += `</tbody></table></div>`;
+  return html;
+}
+
+function renderSeasonLogView() {
+  renderTopBar();
+  const isMember = isSeasonPassMember();
+  const gateCard = document.getElementById("season-log-gate-card");
+  const memberContent = document.getElementById("season-log-member-content");
+  const badge = document.getElementById("season-log-member-badge");
+
+  if (badge) {
+    badge.textContent = isMember ? "Year Pass Active" : "Year-Pass Perk";
+  }
+
+  if (!isMember) {
+    gateCard?.classList.remove("hidden");
+    memberContent?.classList.add("hidden");
+    return;
+  }
+
+  gateCard?.classList.add("hidden");
+  memberContent?.classList.remove("hidden");
+
+  const allRounds = loadSeasonLog();
+  const currentYear = new Date().getFullYear();
+  const yearsSet = new Set([currentYear]);
+  allRounds.forEach((r) => {
+    const yr = Number(r.year) || new Date(r.date).getFullYear();
+    if (yr) yearsSet.add(yr);
+  });
+  const years = Array.from(yearsSet).sort((a, b) => b - a);
+  if (!seasonLogSelectedYear || !yearsSet.has(seasonLogSelectedYear)) {
+    seasonLogSelectedYear = currentYear;
+  }
+
+  const yearSelect = document.getElementById("season-log-year-filter");
+  if (yearSelect) {
+    yearSelect.innerHTML = years
+      .map((y) => `<option value="${y}"${y === seasonLogSelectedYear ? " selected" : ""}>${y}</option>`)
+      .join("");
+  }
+
+  // Live SLG Handicap Index (computed from all saved rounds, most recent 20)
+  const hcpStats = computeSlgHandicapIndex(allRounds);
+  const hcpValEl = document.getElementById("stat-slg-hcp");
+  const hcpTrendEl = document.getElementById("stat-slg-hcp-trend");
+  if (hcpValEl) {
+    hcpValEl.textContent = hcpStats.index !== null ? hcpStats.index.toFixed(1) : "–";
+  }
+  if (hcpTrendEl) {
+    hcpTrendEl.classList.remove("is-down", "is-up");
+    if (hcpStats.delta !== null && hcpStats.delta !== 0) {
+      const isDown = hcpStats.delta < 0;
+      hcpTrendEl.textContent = isDown
+        ? `↓ ${hcpStats.delta.toFixed(1)}`
+        : `↑ +${hcpStats.delta.toFixed(1)}`;
+      hcpTrendEl.classList.add(isDown ? "is-down" : "is-up");
+    } else {
+      hcpTrendEl.textContent = hcpStats.index !== null ? "Live" : "";
+    }
+  }
+
+  // Filtered year stats
+  const yearRounds = allRounds.filter((r) => (Number(r.year) || new Date(r.date).getFullYear()) === seasonLogSelectedYear);
+  const roundsCount = yearRounds.length;
+  const avgGross = roundsCount ? (yearRounds.reduce((s, r) => s + r.grossTotal, 0) / roundsCount).toFixed(1) : "–";
+  const avgNet = roundsCount ? (yearRounds.reduce((s, r) => s + r.netTotal, 0) / roundsCount).toFixed(1) : "–";
+  const bestRound = roundsCount ? Math.min(...yearRounds.map((r) => r.grossTotal)) : "–";
+
+  const elCount = document.getElementById("stat-rounds-played");
+  const elAvgG = document.getElementById("stat-avg-gross");
+  const elAvgN = document.getElementById("stat-avg-net");
+  const elBest = document.getElementById("stat-best-round");
+  if (elCount) elCount.textContent = String(roundsCount);
+  if (elAvgG) elAvgG.textContent = String(avgGross);
+  if (elAvgN) elAvgN.textContent = String(avgNet);
+  if (elBest) elBest.textContent = String(bestRound);
+
+  const listEl = document.getElementById("season-log-list");
+  if (!listEl) return;
+
+  if (roundsCount === 0) {
+    listEl.innerHTML = `
+      <div class="card" style="text-align:center;padding:24px 18px;">
+        <div class="card-kicker">${seasonLogSelectedYear} SEASON</div>
+        <h3 class="card-title" style="margin:6px 0;">No Rounds Logged Yet</h3>
+        <p class="muted-copy" style="margin-bottom:14px;">Finish a round and tap <strong>Save to Season Log</strong> on the Leaderboard (or <strong>Finalize 19th-Hole Report</strong>) to archive it here automatically.</p>
+        <button type="button" class="btn btn-primary" id="btn-season-empty-to-score">Open Scorecard</button>
+      </div>
+    `;
+    document.getElementById("btn-season-empty-to-score")?.addEventListener("click", () => switchView("score"));
+    return;
+  }
+
+  listEl.innerHTML = yearRounds
+    .map((r) => {
+      const expanded = expandedSeasonRoundIds.has(r.id);
+      const toParCls = r.toParGross < 0 ? "score-under" : r.toParGross > 0 ? "score-over" : "score-even";
+      const toParLabel = formatToPar(r.toParGross);
+      const netToParLabel = formatToPar(r.toParNet);
+      return `
+        <article class="card season-round-card${expanded ? " is-expanded" : ""}" data-round-id="${escapeHtml(r.id)}">
+          <button type="button" class="season-round-summary-btn" data-toggle-round="${escapeHtml(r.id)}" aria-expanded="${expanded}">
+            <div class="season-round-meta">
+              <div class="season-round-date-row">
+                <span>${escapeHtml(formatSeasonDate(r.date))}</span>
+                <span class="season-cap-pill">${escapeHtml(r.strokeLimitLabel || "Double Par")}</span>
+              </div>
+              <div class="season-round-course">${escapeHtml(r.courseName || "Golf Course")}</div>
+              <div class="season-round-player">${escapeHtml(r.playerName || "Player 1")}${r.handicap > 0 ? ` · HCP ${r.handicap}` : ""}</div>
+            </div>
+            <div class="season-round-scores">
+              <div class="season-score-col">
+                <div class="season-score-main">${r.grossTotal} <span class="${toParCls}" style="font-size:0.84rem;">(${toParLabel})</span></div>
+                <div class="season-score-sub">Net ${r.netTotal} (${netToParLabel})</div>
+              </div>
+              <span class="season-chevron" aria-hidden="true">&#9662;</span>
+            </div>
+          </button>
+          ${
+            expanded
+              ? `<div class="season-round-detail">
+                  ${renderSeasonMiniScorecard(r)}
+                  <div class="season-round-detail-footer">
+                    <span class="muted-copy" style="font-size:0.74rem;">Par ${r.parTotal} · ${r.holesPlayed || r.holes?.length || 18} Holes</span>
+                    <button type="button" class="season-delete-btn" data-delete-round="${escapeHtml(r.id)}">Delete Round</button>
+                  </div>
+                </div>`
+              : ""
+          }
+        </article>
+      `;
+    })
+    .join("");
+
+  listEl.querySelectorAll("[data-toggle-round]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.toggleRound;
+      if (expandedSeasonRoundIds.has(id)) {
+        expandedSeasonRoundIds.delete(id);
+      } else {
+        expandedSeasonRoundIds.add(id);
+      }
+      renderSeasonLogView();
+    });
+  });
+
+  listEl.querySelectorAll("[data-delete-round]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.deleteRound;
+      if (!window.confirm("Remove this round from your Season Log?")) return;
+      const updated = loadSeasonLog().filter((r) => r.id !== id);
+      expandedSeasonRoundIds.delete(id);
+      saveSeasonLog(updated);
+      renderSeasonLogView();
+      showToast("Round removed from Season Log.");
+    });
+  });
+}
+
+function exportSeasonLogCsv() {
+  if (!isSeasonPassMember()) {
+    openPassModal();
+    return;
+  }
+  const allRounds = loadSeasonLog();
+  const year = seasonLogSelectedYear || new Date().getFullYear();
+  const rows = allRounds.filter((r) => (Number(r.year) || new Date(r.date).getFullYear()) === year);
+  if (!rows.length) {
+    showToast(`No rounds to export for ${year}.`);
+    return;
+  }
+
+  const headers = [
+    "Date",
+    "Course",
+    "Player",
+    "HCP",
+    "Stroke Cap",
+    "Par",
+    "Gross",
+    "To Par (Gross)",
+    "Net",
+    "To Par (Net)",
+    ...Array.from({ length: 18 }, (_, i) => `H${i + 1}`)
+  ];
+
+  const csvEscape = (v) => {
+    const s = String(v ?? "");
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+
+  const lines = [headers.join(",")];
+  rows.forEach((r) => {
+    const holeScores = Array.from({ length: 18 }, (_, i) => {
+      const h = (r.holes || []).find((x) => x.hole === i + 1);
+      return h && h.gross !== null ? h.gross : "";
+    });
+    const line = [
+      (r.date || "").slice(0, 10),
+      r.courseName,
+      r.playerName,
+      r.handicap,
+      r.strokeLimitLabel,
+      r.parTotal,
+      r.grossTotal,
+      r.toParGross,
+      r.netTotal,
+      r.toParNet,
+      ...holeScores
+    ].map(csvEscape);
+    lines.push(line.join(","));
+  });
+
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `stroke-limit-season-log-${year}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast(`Exported ${rows.length} round${rows.length === 1 ? "" : "s"} to CSV.`);
+}
+
+function bindSeasonLogEvents() {
+  document.getElementById("btn-home-open-season-log")?.addEventListener("click", () => switchView("season-log"));
+  document.getElementById("btn-board-open-season-log")?.addEventListener("click", () => switchView("season-log"));
+  document.getElementById("btn-season-log-back")?.addEventListener("click", () => switchView("home"));
+  document.getElementById("btn-season-log-to-board")?.addEventListener("click", () => switchView("board"));
+  document.getElementById("btn-season-log-unlock")?.addEventListener("click", openPassModal);
+  document.getElementById("btn-save-season-log")?.addEventListener("click", () => {
+    archiveCurrentRoundToSeasonLog({ silent: false });
+  });
+  document.getElementById("btn-export-season-csv")?.addEventListener("click", exportSeasonLogCsv);
+  document.getElementById("season-log-year-filter")?.addEventListener("change", (e) => {
+    seasonLogSelectedYear = Number(e.target.value) || new Date().getFullYear();
+    renderSeasonLogView();
+  });
+}
+
 // Boot with smart auto-routing:
 // - ?join=SLG-XXXX -> Guest 1st-Tee Join Screen ("guest-join")
 // - Cold visitors / SEO / Christmas shoppers -> Clubhouse Homepage ("home")
 // - Returning mid-round golfers (1+ recorded score) or legacy ?join= / ?pass= / ?event= arrivals -> Scorecard ("score")
 const urlFlags = handleIncomingUrlParams();
+prefillHostHandicapFromSeasonLog();
 bindEvents();
 bindLiveSyncEvents();
 const initialView = urlFlags.hadLiveRoomJoin

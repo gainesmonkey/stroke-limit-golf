@@ -299,6 +299,20 @@
         </div>
       </div>
 
+      <div class="card home-season-log-card">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker">YEAR-PASS MEMBER PERK</div>
+            <h2 class="card-title">My Season Log &amp; Round History</h2>
+          </div>
+          <span class="badge-gold" id="home-season-log-badge">Year Pass</span>
+        </div>
+        <p class="muted-copy">Track every round you play all season &mdash; courses, Gross &amp; Net averages, best round, and hole-by-hole history.</p>
+        <div class="home-teaser-actions">
+          <button type="button" class="btn btn-primary" id="btn-home-open-season-log">Open My Season Log</button>
+        </div>
+      </div>
+
       <div class="card home-shop-teaser">
         <div class="card-header-row">
           <div>
@@ -567,9 +581,11 @@
         </div>
         <div class="export-actions no-print">
           <button type="button" class="btn btn-gold hidden" id="btn-finalize-19th-hole">Finalize 19th-Hole Report</button>
+          <button type="button" class="btn btn-gold" id="btn-save-season-log">Save to Season Log</button>
           <button type="button" class="btn btn-primary" id="btn-download-png">Save Scorecard PNG</button>
           <button type="button" class="btn btn-secondary" id="btn-copy-recap">Copy Text Recap</button>
           <button type="button" class="btn btn-outline" id="btn-print-card">Print / Save PDF</button>
+          <button type="button" class="btn btn-outline" id="btn-board-open-season-log">My Season Log</button>
         </div>
         <div id="board-pass-lifecycle-note" class="live-pass-note hidden no-print"></div>
       </div>
@@ -956,6 +972,94 @@
           <strong>You are on the Drop #1 list. Watch your inbox for your 15% early access code.</strong>
           <p id="proshop-confirmed-email"></p>
         </div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: MY SEASON LOG (YEAR-PASS MEMBER PERK) -->
+    <section id="view-season-log" class="view" aria-label="My Season Log">
+      <div class="card season-log-header-card">
+        <div class="season-log-top-row">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-season-log-back">&larr; Clubhouse</button>
+          <span class="badge-gold" id="season-log-member-badge">Year-Pass Perk</span>
+        </div>
+        <div class="card-kicker" style="margin-top:10px;">ROUND &amp; SCORE HISTORY</div>
+        <h2 class="board-title" style="margin:2px 0 4px;">My Season Log</h2>
+        <p class="muted-copy" id="season-log-subtitle">Your archived rounds, Gross &amp; Net averages, best round, and hole-by-hole scorecards.</p>
+      </div>
+
+      <!-- GATED PREVIEW (FREE / SINGLE-ROUND / TRIAL) -->
+      <div id="season-log-gate-card" class="card season-log-gate-card hidden">
+        <div class="card-kicker">YEAR-PASS MEMBER PERK</div>
+        <h3 class="card-title" style="margin-top:4px;">Unlock Your Full Season History</h3>
+        <p class="muted-copy" style="margin:8px 0 14px;">
+          Track every round you play all season &mdash; courses, Gross &amp; Net averages, best round, and hole-by-hole history. Included with the Year Pass.
+        </p>
+        <div class="season-summary-strip is-preview" aria-hidden="true">
+          <div class="season-stat-tile is-hcp-tile">
+            <span class="season-stat-label">SLG HCP</span>
+            <span class="season-stat-val">12.4</span>
+          </div>
+          <div class="season-stat-tile">
+            <span class="season-stat-label">Rounds</span>
+            <span class="season-stat-val">14</span>
+          </div>
+          <div class="season-stat-tile">
+            <span class="season-stat-label">Avg Gross</span>
+            <span class="season-stat-val">84.2</span>
+          </div>
+          <div class="season-stat-tile">
+            <span class="season-stat-label">Avg Net</span>
+            <span class="season-stat-val">71.8</span>
+          </div>
+          <div class="season-stat-tile">
+            <span class="season-stat-label">Best Round</span>
+            <span class="season-stat-val">78</span>
+          </div>
+        </div>
+        <div class="season-gate-actions">
+          <button type="button" class="btn btn-gold" id="btn-season-log-unlock">Unlock with Year Pass ($39/yr)</button>
+          <button type="button" class="btn btn-outline" id="btn-season-log-to-board">Back to Leaderboard</button>
+        </div>
+      </div>
+
+      <!-- UNLOCKED MEMBER CONTENT -->
+      <div id="season-log-member-content" class="hidden">
+        <div class="card season-log-controls-card">
+          <div class="season-controls-row">
+            <div class="season-year-wrap">
+              <label for="season-log-year-filter" class="season-filter-label">Season</label>
+              <select id="season-log-year-filter" class="season-year-select" aria-label="Filter season log by year"></select>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-export-season-csv">Export CSV</button>
+          </div>
+
+          <div class="season-summary-strip" id="season-summary-strip">
+            <div class="season-stat-tile is-hcp-tile">
+              <span class="season-stat-label">Current SLG HCP</span>
+              <span class="season-stat-val" id="stat-slg-hcp">&ndash;</span>
+              <span class="season-hcp-trend" id="stat-slg-hcp-trend"></span>
+            </div>
+            <div class="season-stat-tile">
+              <span class="season-stat-label">Rounds Played</span>
+              <span class="season-stat-val" id="stat-rounds-played">0</span>
+            </div>
+            <div class="season-stat-tile">
+              <span class="season-stat-label">Avg Gross</span>
+              <span class="season-stat-val" id="stat-avg-gross">&ndash;</span>
+            </div>
+            <div class="season-stat-tile">
+              <span class="season-stat-label">Avg Net</span>
+              <span class="season-stat-val" id="stat-avg-net">&ndash;</span>
+            </div>
+            <div class="season-stat-tile">
+              <span class="season-stat-label">Best Round</span>
+              <span class="season-stat-val" id="stat-best-round">&ndash;</span>
+            </div>
+          </div>
+          <p class="season-hcp-note">Unofficial SLG Handicap Index &mdash; automatically updated after every saved round.</p>
+        </div>
+
+        <div id="season-log-list" class="season-log-list"></div>
       </div>
     </section>
 

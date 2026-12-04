@@ -3451,3 +3451,326 @@ button, input, select {
   cursor: not-allowed;
   filter: grayscale(0.4);
 }
+
+/* =========================================================
+   MY SEASON LOG (YEAR-PASS MEMBER PERK)
+   ========================================================= */
+.badge-gold {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gold-soft, #FDF4DC);
+  color: #6B4D00;
+  border: 1px solid rgba(212, 160, 23, 0.35);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.season-log-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn-sm {
+  padding: 7px 13px;
+  font-size: 0.82rem;
+  min-height: 36px;
+}
+
+.season-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.season-year-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.season-filter-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted, #5A6B63);
+}
+
+.season-year-select {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.92rem;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--charcoal);
+}
+
+.season-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.season-stat-tile.is-hcp-tile {
+  background: var(--gold-soft, #FDF4DC);
+  border-color: rgba(212, 160, 23, 0.35);
+}
+
+.season-hcp-trend {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  min-height: 14px;
+}
+
+.season-hcp-trend.is-down {
+  color: var(--fairway, #15803D);
+}
+
+.season-hcp-trend.is-up {
+  color: var(--crimson, #B42318);
+}
+
+.season-hcp-note {
+  margin: 10px 0 0;
+  font-size: 0.74rem;
+  color: var(--muted, #5A6B63);
+  text-align: center;
+}
+
+.season-summary-strip.is-preview {
+  filter: blur(1.5px);
+  opacity: 0.72;
+  user-select: none;
+  pointer-events: none;
+  margin-bottom: 16px;
+}
+
+.season-stat-tile {
+  background: var(--surface-alt, #F4F7F5);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.season-stat-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted, #5A6B63);
+}
+
+.season-stat-val {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--emerald, #0B3D2E);
+}
+
+.season-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.season-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.season-round-card {
+  padding: 0;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.season-round-card.is-expanded {
+  border-color: var(--emerald, #0B3D2E);
+}
+
+.season-round-summary-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 14px 16px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: inherit;
+  font-family: inherit;
+}
+
+.season-round-summary-btn:hover {
+  background: rgba(11, 61, 46, 0.03);
+}
+
+.season-round-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.season-round-date-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted, #5A6B63);
+  margin-bottom: 3px;
+}
+
+.season-cap-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-alt, #F4F7F5);
+  border: 1px solid var(--border);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--charcoal);
+}
+
+.season-round-course {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--charcoal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.season-round-player {
+  font-size: 0.78rem;
+  color: var(--muted, #5A6B63);
+  margin-top: 2px;
+}
+
+.season-round-scores {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.season-score-col {
+  text-align: right;
+}
+
+.season-score-main {
+  font-family: var(--font-mono);
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--charcoal);
+  line-height: 1.15;
+}
+
+.season-score-sub {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted, #5A6B63);
+}
+
+.season-chevron {
+  font-size: 0.85rem;
+  color: var(--muted, #5A6B63);
+  transition: transform 0.18s ease;
+}
+
+.season-round-card.is-expanded .season-chevron {
+  transform: rotate(180deg);
+}
+
+.season-round-detail {
+  border-top: 1px solid var(--border);
+  padding: 12px 14px 14px;
+  background: var(--surface-alt, #F7FAF8);
+}
+
+.season-mini-card-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  background: var(--surface);
+}
+
+.season-mini-card-table th,
+.season-mini-card-table td {
+  border: 1px solid var(--border);
+  padding: 5px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.season-mini-card-table thead th {
+  background: var(--emerald, #0B3D2E);
+  color: #FFFFFF;
+}
+
+.season-mini-card-table td.sticky-col,
+.season-mini-card-table th.sticky-col {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  background: var(--surface);
+  z-index: 2;
+}
+
+.season-mini-card-table thead th.sticky-col {
+  background: var(--emerald, #0B3D2E);
+}
+
+.season-round-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  gap: 8px;
+}
+
+.season-delete-btn {
+  background: transparent;
+  border: none;
+  color: var(--crimson, #B42318);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.season-delete-btn:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 520px) {
+  .season-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .season-stat-tile.is-hcp-tile {
+    grid-column: span 2;
+  }
+}
