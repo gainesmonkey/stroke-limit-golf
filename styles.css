@@ -3824,3 +3824,20 @@ button, input, select {
     grid-column: span 2;
   }
 }
+
+/* Member Mode: Hide marketing/sales pitch clutter once pass is unlocked */
+body.member-unlocked .home-eyebrow,
+body.member-unlocked .home-headline,
+body.member-unlocked .home-subcopy,
+body.member-unlocked #btn-home-open-pass,
+body.member-unlocked .home-hero-gift-wrap,
+body.member-unlocked .home-trust-row {
+  display: none !important;
+}
+body.member-unlocked .home-hero {
+  padding: 18px 16px !important;
+}
+body.member-unlocked .home-hero-crest img {
+  width: 84px !important;
+  height: 84px !important;
+}

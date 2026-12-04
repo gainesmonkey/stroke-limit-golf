@@ -462,6 +462,7 @@ function renderTopBar() {
   document.getElementById("topbar-outing-label").textContent = state.outingName || "Stroke Limit Golf";
   const passBtn = document.getElementById("btn-pass-pill");
   passBtn.classList.remove("is-unlocked", "is-tournament");
+  document.body.classList.toggle("member-unlocked", Boolean(state.passUnlocked));
   if (state.passUnlocked) {
     if (state.passTier === "season") {
       passBtn.textContent = "Season Pass Active";
