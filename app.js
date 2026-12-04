@@ -2598,12 +2598,16 @@ const MULLY_POOLS = {
     "Plumb-bob every putt for 30 seconds, then hit it straight through the break anyway."
   ],
   life: [
-    "Always take the cart path bounce. Good luck is just bad geometry working in your favor.",
-    "A breakfast ball does not count if you have not finished your coffee yet.",
-    "Never trust a golfer who says 'I don't usually play like this' on the first tee.",
-    "A bad day on the golf course still beats a good day answering emails. Unless you lose six balls before the turn.",
-    "Always buy the first round at the clubhouse if you hit the stroke limit twice. It builds character.",
-    "Keep your head down, left arm straight, weight forward, shallow the club, and relax. Applies to taxes too."
+    "If a check-engine light stays on long enough, it is basically just ambient interior lighting.",
+    "The fastest way to win an argument with your spouse is to tell them to calm down. Works every time.",
+    "Never read the terms and conditions. That is just lawyers trying to ruin your afternoon.",
+    "Always reply-all on company emails so everyone knows you are a team player.",
+    "If you cannot afford it, put it on a card with airline miles. Now it is practically a vacation.",
+    "Do not stretch before moving heavy furniture. Your lower back learns best through trauma.",
+    "Never ask for directions. Driving in circles builds character and burns off that old gas.",
+    "If your boss asks for a quick five-minute chat at 4:45 on Friday, just pack a box now and save everyone time.",
+    "Always cut your own hair right before a wedding. Confidence is 90% of a good fade.",
+    "If a recipe calls for two cloves of garlic, use two whole bulbs and let destiny sort out the rest."
   ],
   roast: [
     "Your swing has more moving parts than a 1994 lawnmower, and about the same accuracy.",
