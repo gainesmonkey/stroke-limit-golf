@@ -1,0 +1,231 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures for
+// Stroke Limit Golf's real-time 1st-Tee Live Lobby & Scorecard sync
+// (see live-sync.js):
+//
+// Collection: slg_rooms (and slg_outings, currently referenced by live-sync.js)
+// Document ID: ^SLG-[A-Z0-9]{4,8}$ (uppercase room code)
+// Fields:
+//   - roomCode: string (required, immutable, matches document ID)
+//   - hostDeviceId: string (required, immutable, 8..64 chars)
+//   - status: string (required, 'lobby' | 'active' | 'completed'; create: 'lobby' | 'active')
+//   - outingName: string (optional, max 120 chars)
+//   - courseId: string (optional, max 80 chars)
+//   - courseName: string (optional, max 120 chars)
+//   - customCourseName: string (optional, max 120 chars)
+//   - passType: string (optional, 'free_trial' | 'single_round' | 'tournament' | 'season')
+//   - passUnlocked: bool (optional)
+//   - passTier: string | null (optional, max 40 chars)
+//   - holesCount: int (optional, 1..36)
+//   - startingHole: int (optional, 1..18)
+//   - format: string (optional, max 40 chars)
+//   - capRule: string (optional, max 40 chars)
+//   - pars: list (optional, max 36 items)
+//   - sideGames: map (optional, max 20 keys)
+//   - honors: map (optional, max 10 keys)
+//   - outing: map (optional, max 40 keys)
+//   - teams: list (optional, max 64 items)
+//   - guests: list (optional, max 64 items)
+//   - startedAt: string | timestamp | null (optional, max 40 chars if string)
+//   - completedAt: string | timestamp | null (optional, max 40 chars if string)
+//   - elapsedMinutes: number | null (optional, 0..1440)
+//   - durationFormatted: string (optional, max 32 chars)
+//   - createdAt: string | timestamp (optional, max 40 chars if string)
+//   - updatedAt: string | timestamp (optional, max 40 chars if string)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function isValidRoomCode(roomCode) {
+      return roomCode is string && roomCode.matches('^SLG-[A-Z0-9]{4,8}$');
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function validOptionalNullableString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function validOptionalTimestampOrString(data, field) {
+      return !(field in data) ||
+        data[field] is timestamp ||
+        (data[field] is string && data[field].size() <= 40);
+    }
+
+    function validOptionalNullableTimestampOrString(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        data[field] is timestamp ||
+        (data[field] is string && data[field].size() <= 40);
+    }
+
+    function validOptionalList(data, field, maxSize) {
+      return !(field in data) ||
+        (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function validOptionalMap(data, field, maxKeys) {
+      return !(field in data) ||
+        (data[field] is map && data[field].size() <= maxKeys);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidRoom(data, roomCode) {
+      let allowedFields = [
+        'roomCode',
+        'hostDeviceId',
+        'status',
+        'outingName',
+        'courseId',
+        'courseName',
+        'customCourseName',
+        'passType',
+        'passUnlocked',
+        'passTier',
+        'holesCount',
+        'startingHole',
+        'format',
+        'capRule',
+        'pars',
+        'sideGames',
+        'honors',
+        'outing',
+        'teams',
+        'guests',
+        'startedAt',
+        'completedAt',
+        'elapsedMinutes',
+        'durationFormatted',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return hasRequiredFields(['roomCode', 'hostDeviceId', 'status']) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        data.roomCode is string &&
+        data.roomCode == roomCode &&
+        data.hostDeviceId is string &&
+        data.hostDeviceId.size() >= 8 &&
+        data.hostDeviceId.size() <= 64 &&
+        data.status in ['lobby', 'active', 'completed'] &&
+        validOptionalString(data, 'outingName', 120) &&
+        validOptionalString(data, 'courseId', 80) &&
+        validOptionalString(data, 'courseName', 120) &&
+        validOptionalString(data, 'customCourseName', 120) &&
+        (!('passType' in data) || data.passType in ['free_trial', 'single_round', 'tournament', 'season']) &&
+        (!('passUnlocked' in data) || data.passUnlocked is bool) &&
+        validOptionalNullableString(data, 'passTier', 40) &&
+        (!('holesCount' in data) || (data.holesCount is int && data.holesCount >= 1 && data.holesCount <= 36)) &&
+        (!('startingHole' in data) || (data.startingHole is int && data.startingHole >= 1 && data.startingHole <= 18)) &&
+        validOptionalString(data, 'format', 40) &&
+        validOptionalString(data, 'capRule', 40) &&
+        validOptionalList(data, 'pars', 36) &&
+        validOptionalMap(data, 'sideGames', 20) &&
+        validOptionalMap(data, 'honors', 10) &&
+        validOptionalMap(data, 'outing', 40) &&
+        validOptionalList(data, 'teams', 64) &&
+        validOptionalList(data, 'guests', 64) &&
+        validOptionalNullableTimestampOrString(data, 'startedAt') &&
+        validOptionalNullableTimestampOrString(data, 'completedAt') &&
+        (!('elapsedMinutes' in data) || data.elapsedMinutes == null || (data.elapsedMinutes is number && data.elapsedMinutes >= 0 && data.elapsedMinutes <= 1440)) &&
+        validOptionalString(data, 'durationFormatted', 32) &&
+        validOptionalTimestampOrString(data, 'createdAt') &&
+        validOptionalTimestampOrString(data, 'updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Live 1st-Tee Lobby & Scorecard rooms
+    match /slg_rooms/{roomCode} {
+      // Guests with the exact QR room code can fetch/subscribe; listing all rooms is denied.
+      allow get: if isValidRoomCode(roomCode);
+      allow list: if false;
+
+      allow create: if isValidRoomCode(roomCode) &&
+        isValidRoom(request.resource.data, roomCode) &&
+        request.resource.data.status in ['lobby', 'active'];
+
+      allow update: if isValidRoomCode(roomCode) &&
+        isValidRoom(request.resource.data, roomCode) &&
+        areImmutableFieldsUnchanged(['roomCode', 'hostDeviceId']) &&
+        request.resource.data.roomCode == resource.data.roomCode &&
+        request.resource.data.hostDeviceId == resource.data.hostDeviceId;
+
+      allow delete: if false;
+    }
+
+    // Alias matching FIRESTORE_COLLECTION = "slg_outings" in live-sync.js
+    match /slg_outings/{roomCode} {
+      allow get: if isValidRoomCode(roomCode);
+      allow list: if false;
+
+      allow create: if isValidRoomCode(roomCode) &&
+        isValidRoom(request.resource.data, roomCode) &&
+        request.resource.data.status in ['lobby', 'active'];
+
+      allow update: if isValidRoomCode(roomCode) &&
+        isValidRoom(request.resource.data, roomCode) &&
+        areImmutableFieldsUnchanged(['roomCode', 'hostDeviceId']) &&
+        request.resource.data.roomCode == resource.data.roomCode &&
+        request.resource.data.hostDeviceId == resource.data.hostDeviceId;
+
+      allow delete: if false;
+    }
+
+    // Default deny all other collections and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
