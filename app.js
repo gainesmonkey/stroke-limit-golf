@@ -61,12 +61,20 @@ const PROSHOP_WAITLIST_KEY = "stroke_limit_proshop_waitlist_v1";
 const URL_PASS_TOKENS = {
   outing2026: "outing",
   group2026: "outing",
-  season2026: "season"
+  season2026: "season",
+  sully2026: "season",
+  bombtech2026: "season"
 };
 const VALID_PASS_CODES = {
   GROUP2026: "outing",
   STROKELIMIT: "outing",
-  SEASON2026: "season"
+  SEASON2026: "season",
+  SULLY2026: "season",
+  BOMBTECH2026: "season"
+};
+const SPONSOR_PASS_KEYS = {
+  sully2026: "bombtech",
+  bombtech2026: "bombtech"
 };
 const TOURNAMENT_CODES = {
   CHARITY2026: "Charity Scramble Guest Pass",
@@ -287,7 +295,21 @@ function applyPassUnlock(tier = "outing", meta = {}) {
       state.outingName = meta.outingTitle.slice(0, 48);
     }
   }
+  if (meta.sponsor) {
+    state.sponsor = meta.sponsor;
+  }
   saveState();
+  renderSponsorElements();
+}
+
+function renderSponsorElements() {
+  const isBombTech = state.sponsor === "bombtech";
+  const scoreWatermark = document.getElementById("score-sponsor-watermark");
+  const boardWatermark = document.getElementById("board-sponsor-watermark");
+  const boardClubsCard = document.getElementById("board-sponsor-clubs-card");
+  if (scoreWatermark) scoreWatermark.classList.toggle("hidden", !isBombTech);
+  if (boardWatermark) boardWatermark.classList.toggle("hidden", !isBombTech);
+  if (boardClubsCard) boardClubsCard.classList.toggle("hidden", !isBombTech);
 }
 
 function showToast(message) {
@@ -357,7 +379,8 @@ function handleIncomingUrlParams() {
   }
   const matchedTier = URL_PASS_TOKENS[passParam];
   if (matchedTier) {
-    applyPassUnlock(matchedTier);
+    const sponsor = SPONSOR_PASS_KEYS[passParam] || null;
+    applyPassUnlock(matchedTier, sponsor ? { sponsor } : {});
     showToast(
       matchedTier === "season"
         ? "Season Pass unlocked. Unlimited rounds and 15% Pro Shop perks active."
@@ -528,6 +551,7 @@ function renderScoreView() {
     }
   }
   renderRoundClockPills();
+  renderSponsorElements();
   syncScoringModeToggles();
 
   // Hole strip selector
@@ -1132,6 +1156,7 @@ function renderBoardView() {
   renderTopBar();
   renderBoardPassLifecycle();
   renderRoundClockPills();
+  renderSponsorElements();
   const courseLabel = resolveOutingCourseName(state);
   const capLabel = CAP_RULES[state.capRule]?.shortLabel || "Double Par";
 
@@ -2533,7 +2558,8 @@ function bindEvents() {
         applyPassUnlock("tournament", matchedTournament);
         feedback.textContent = `${matchedTournament.label} unlocked. All 18 holes and 19th-Hole export are open.`;
       } else {
-        applyPassUnlock(matchedTier);
+        const sponsor = SPONSOR_PASS_KEYS[normalized.toLowerCase()] || null;
+        applyPassUnlock(matchedTier, sponsor ? { sponsor } : {});
         feedback.textContent =
           matchedTier === "season"
             ? "Season Pass unlocked. Unlimited rounds and 15% Pro Shop perks active."
@@ -3302,6 +3328,7 @@ async function syncLiveRoomScores() {
     passType: resolvePassType(state),
     passUnlocked: Boolean(state.passUnlocked),
     passTier: state.passTier || null,
+    sponsor: state.sponsor || null,
     teams: state.teams,
     honors: state.honors
   };
@@ -3325,6 +3352,9 @@ function applyIncomingRoomState(room) {
   if (room.passUnlocked) {
     state.passUnlocked = true;
     state.passTier = room.passTier || state.passTier || "outing";
+  }
+  if (room.sponsor) {
+    state.sponsor = room.sponsor;
   }
   if (Array.isArray(room.teams) && room.teams.length > 0) {
     state.teams = room.teams;

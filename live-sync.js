@@ -268,6 +268,7 @@ export async function createHostLobby(outingState, courseName) {
     honors: outingState.honors || { ctp: {}, longDrive: {} },
     passUnlocked: Boolean(outingState.passUnlocked),
     passTier: outingState.passTier || null,
+    sponsor: outingState.sponsor || existing?.sponsor || null,
     teams: Array.isArray(outingState.teams) ? outingState.teams : [],
     guests: Array.isArray(existing?.guests) ? existing.guests : [],
     createdAt: existing?.createdAt || new Date().toISOString()

@@ -4005,3 +4005,68 @@ body.member-unlocked .home-hero-crest img {
   width: 84px !important;
   height: 84px !important;
 }
+
+/* Partner Sponsor Watermark & 19th-Hole Card (hidden unless sponsor pass active) */
+.sponsor-watermark-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 6px;
+}
+
+.sponsor-watermark-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 61, 46, 0.28);
+  background: rgba(212, 175, 55, 0.08);
+  color: #0f3d2e;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  text-decoration: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.sponsor-watermark-pill:hover,
+.sponsor-watermark-pill:focus-visible {
+  background: rgba(212, 175, 55, 0.18);
+  border-color: rgba(212, 175, 55, 0.7);
+  transform: translateY(-1px);
+}
+
+.sponsor-clubs-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid rgba(15, 61, 46, 0.2);
+  border-left: 4px solid #d4af37;
+  background: linear-gradient(135deg, rgba(15, 61, 46, 0.03), rgba(212, 175, 55, 0.08));
+}
+
+.sponsor-clubs-copy {
+  flex: 1 1 240px;
+}
+
+.sponsor-clubs-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #0f3d2e;
+  margin-bottom: 4px;
+}
+
+.sponsor-clubs-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #1f332b;
+}
+
+.sponsor-clubs-cta {
+  white-space: nowrap;
+  font-size: 0.84rem;
+}
