@@ -312,7 +312,7 @@
           </div>
           <span class="badge-gold" id="home-season-log-badge">Year Pass</span>
         </div>
-        <p class="muted-copy">Track every round you play all season &mdash; courses, Gross &amp; Net averages, best round, and hole-by-hole history.</p>
+        <p class="muted-copy">Track every round you play all season: courses, Gross &amp; Net averages, best round, and hole-by-hole history.</p>
         <div class="home-teaser-actions">
           <button type="button" class="btn btn-primary" id="btn-home-open-season-log">Open My Season Log</button>
         </div>
@@ -346,6 +346,11 @@
           <div class="club-seal-eyebrow">STROKE LIMIT GOLF&trade; &middot; EST. 2026</div>
           <div class="club-seal-sub">Spokane, WA &middot; Zero-Download Golf GPS &amp; Pace-of-Play Scorecard</div>
           <div class="club-seal-sub" style="margin-top:4px;font-size:0.72rem;opacity:0.85;">&copy; 2026 Gaines Capital LLC. Stroke Limit Golf&trade; and Mully&trade; are trademarks of Gaines Capital LLC. All rights reserved.</div>
+          <div class="club-seal-sub" style="margin-top:8px;font-size:0.78rem;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+            <a href="./privacy.html" style="color:#0B3D2E;font-weight:700;text-decoration:underline;">Privacy Policy</a>
+            <span aria-hidden="true">&middot;</span>
+            <a href="./terms.html" style="color:#0B3D2E;font-weight:700;text-decoration:underline;">Terms of Service</a>
+          </div>
         </div>
       </footer>
     </section>
@@ -614,7 +619,7 @@
       <div id="board-sponsor-clubs-card" class="card sponsor-clubs-card hidden no-print" role="region" aria-label="BombTech Golf Partner Note">
         <div class="sponsor-clubs-copy">
           <div class="sponsor-clubs-eyebrow">19TH-HOLE GEAR CHECK</div>
-          <p class="sponsor-clubs-text">Rough day with the irons? Maybe it's time for a new set of clubs &mdash; check out BombTech Golf &rarr;</p>
+          <p class="sponsor-clubs-text">Rough day with the irons? Maybe it's time for a new set of clubs. Check out BombTech Golf &rarr;</p>
         </div>
         <a class="btn btn-outline sponsor-clubs-cta" href="https://www.bombtechgolf.com/?utm_source=strokelimit&amp;utm_medium=19th_hole&amp;utm_campaign=btyb_recap" target="_blank" rel="noopener">Check Out BombTech Golf &rarr;</a>
       </div>
@@ -994,6 +999,7 @@
           <input type="email" id="proshop-email-input" placeholder="Enter your email address" autocomplete="email" inputmode="email" required />
           <button type="submit" class="btn btn-gold" id="proshop-submit-btn">Join Waitlist (15% Off)</button>
         </form>
+        <p class="muted-copy" style="margin:8px 0 0;font-size:0.78rem;">By joining the waitlist, you agree to our <a href="./terms.html" style="color:#1B6B46;font-weight:600;text-decoration:underline;">Terms of Service</a> and <a href="./privacy.html" style="color:#1B6B46;font-weight:600;text-decoration:underline;">Privacy Policy</a>.</p>
         <div id="proshop-waitlist-feedback" class="waitlist-feedback" role="alert"></div>
 
         <div id="proshop-waitlist-confirmed" class="waitlist-confirmed-box hidden" role="status" aria-live="polite">
@@ -1020,7 +1026,7 @@
         <div class="card-kicker">YEAR-PASS MEMBER PERK</div>
         <h3 class="card-title" style="margin-top:4px;">Unlock Your Full Season History</h3>
         <p class="muted-copy" style="margin:8px 0 14px;">
-          Track every round you play all season &mdash; courses, Gross &amp; Net averages, best round, and hole-by-hole history. Included with the Year Pass.
+          Track every round you play all season: courses, Gross &amp; Net averages, best round, and hole-by-hole history. Included with the Year Pass.
         </p>
         <div class="season-summary-strip is-preview" aria-hidden="true">
           <div class="season-stat-tile is-hcp-tile">
@@ -1064,7 +1070,7 @@
           <div class="season-summary-strip" id="season-summary-strip">
             <div class="season-stat-tile is-hcp-tile">
               <span class="season-stat-label">Current SLG HCP</span>
-              <span class="season-stat-val" id="stat-slg-hcp">&ndash;</span>
+              <span class="season-stat-val" id="stat-slg-hcp">-</span>
               <span class="season-hcp-trend" id="stat-slg-hcp-trend"></span>
             </div>
             <div class="season-stat-tile">
@@ -1073,18 +1079,18 @@
             </div>
             <div class="season-stat-tile">
               <span class="season-stat-label">Avg Gross</span>
-              <span class="season-stat-val" id="stat-avg-gross">&ndash;</span>
+              <span class="season-stat-val" id="stat-avg-gross">-</span>
             </div>
             <div class="season-stat-tile">
               <span class="season-stat-label">Avg Net</span>
-              <span class="season-stat-val" id="stat-avg-net">&ndash;</span>
+              <span class="season-stat-val" id="stat-avg-net">-</span>
             </div>
             <div class="season-stat-tile">
               <span class="season-stat-label">Best Round</span>
-              <span class="season-stat-val" id="stat-best-round">&ndash;</span>
+              <span class="season-stat-val" id="stat-best-round">-</span>
             </div>
           </div>
-          <p class="season-hcp-note">Unofficial SLG Handicap Index &mdash; automatically updated after every saved round.</p>
+          <p class="season-hcp-note">Unofficial SLG Handicap Index, automatically updated after every saved round.</p>
         </div>
 
         <div id="season-log-list" class="season-log-list"></div>
@@ -1109,14 +1115,15 @@
             <input type="text" id="input-guest-name" maxlength="32" placeholder="e.g. Mike" autocomplete="name" required />
           </label>
           <label class="field">
-            <span>Email <small class="field-optional">(optional &mdash; For your 19th-Hole scorecard recap)</small></span>
+            <span>Email <small class="field-optional">(optional, for your 19th-Hole scorecard recap)</small></span>
             <input type="email" id="input-guest-email" maxlength="120" placeholder="you@example.com" autocomplete="email" inputmode="email" />
           </label>
           <label class="field">
-            <span>Handicap (HCP) <small class="field-optional">(optional, 0&ndash;54)</small></span>
+            <span>Handicap (HCP) <small class="field-optional">(optional, 0 to 54)</small></span>
             <input type="number" id="input-guest-hcp" min="0" max="54" step="1" value="0" inputmode="numeric" />
           </label>
           <button type="submit" class="btn btn-gold btn-full" id="btn-guest-join-submit">Join 1st-Tee Lobby</button>
+          <p class="muted-copy" style="margin:6px 0 0;font-size:0.78rem;text-align:center;">By joining, you agree to our <a href="./terms.html" style="color:#1B6B46;font-weight:600;text-decoration:underline;">Terms of Service</a> and <a href="./privacy.html" style="color:#1B6B46;font-weight:600;text-decoration:underline;">Privacy Policy</a>.</p>
         </form>
       </div>
     </section>
@@ -1165,7 +1172,7 @@
     <div id="golf-quote-bar" class="golf-quote-bar no-print" role="button" tabindex="0" aria-label="Rotating golf quote. Tap for next quote." title="Tap for next quote">
       <span class="golf-quote-mark" aria-hidden="true">&ldquo;</span>
       <span id="golf-quote-text" class="golf-quote-text">Golf is a good walk spoiled.</span>
-      <span id="golf-quote-author" class="golf-quote-author">&mdash; Mark Twain</span>
+      <span id="golf-quote-author" class="golf-quote-author">- Mark Twain</span>
     </div>
   </main>
 
@@ -1280,7 +1287,7 @@
           </div>
         </div>
 
-        <p class="checkout-note" id="checkout-note">Instant unlock right after checkout. Works on iPhone and Android browsers.</p>
+        <p class="checkout-note" id="checkout-note">Instant unlock right after checkout. Season Pass renews annually (cancel anytime). See <a href="./terms.html" style="color:#1B6B46;font-weight:600;text-decoration:underline;">Terms of Service</a> and <a href="./privacy.html" style="color:#1B6B46;font-weight:600;text-decoration:underline;">Privacy Policy</a>.</p>
         <div class="modal-gift-row">
           <button type="button" class="btn-link-gift" id="btn-modal-gift-voucher">Gifting a Season Pass for Christmas? Print a Gift Voucher &rarr;</button>
         </div>
@@ -1346,14 +1353,14 @@
       </div>
 
       <div id="mully-tour-panel" class="mully-panel hidden">
-        <p class="mully-lead">Welcome to <strong>Stroke Limit Golf</strong> &mdash; built so your foursome finishes before dark and never writes down a 12 again.</p>
+        <p class="mully-lead">Welcome to <strong>Stroke Limit Golf</strong>, built so your foursome finishes before dark and never writes down a 12 again.</p>
         <ol class="mully-tour-steps">
           <li><strong>Pick Your Course:</strong> Load a Spokane preset or search any course worldwide for free satellite GPS yardages.</li>
-          <li><strong>Set Your Cap &amp; Handicap:</strong> Pick Double Par, Triple Max, or Max 8, and punch in each player&rsquo;s HCP (0&ndash;54) for automatic Net strokes.</li>
+          <li><strong>Set Your Cap &amp; Handicap:</strong> Pick Double Par, Triple Max, or Max 8, and punch in each player&rsquo;s HCP (0 to 54) for automatic Net strokes.</li>
           <li><strong>Scan &amp; Tee Off:</strong> Flash the 1st-Tee QR code so your crew joins in 3 seconds with zero app download.</li>
         </ol>
         <div class="mully-actions">
-          <button type="button" class="btn btn-primary btn-full" id="btn-mully-tour-done">Got It &mdash; Let&rsquo;s Tee Off</button>
+          <button type="button" class="btn btn-primary btn-full" id="btn-mully-tour-done">Got It, Let&rsquo;s Tee Off</button>
           <button type="button" class="btn btn-gold btn-full" id="btn-mully-tour-advice">Hit Me With Terrible Advice</button>
         </div>
       </div>

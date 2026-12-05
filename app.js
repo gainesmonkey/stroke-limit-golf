@@ -125,97 +125,97 @@ const SPONSOR_CONFIGS = {
   bombtech: {
     name: "BombTech Golf",
     url: "https://www.bombtechgolf.com/",
-    gearText: "Rough day with the irons? Maybe it's time for a new set of clubs — check out BombTech Golf →",
+    gearText: "Rough day with the irons? Maybe it's time for a new set of clubs. Check out BombTech Golf →",
     gearCta: "Check Out BombTech Golf →"
   },
   sub70: {
     name: "Sub 70 Golf",
     url: "https://www.golfsub70.com",
-    gearText: "Rough day with the irons? Dial in tour-grade direct-to-player clubs without the markup — check out Sub 70 Golf →",
+    gearText: "Rough day with the irons? Dial in tour-grade direct-to-player clubs without the markup. Check out Sub 70 Golf →",
     gearCta: "Check Out Sub 70 Golf →"
   },
   takomo: {
     name: "Takomo Golf",
     url: "https://takomogolf.com",
-    gearText: "Ready to break 90 with cleaner iron strikes? Upgrade your bag without the retail markup — check out Takomo Golf →",
+    gearText: "Ready to break 90 with cleaner iron strikes? Upgrade your bag without the retail markup. Check out Takomo Golf →",
     gearCta: "Check Out Takomo Golf →"
   },
   vicegolf: {
     name: "Vice Golf",
     url: "https://www.vicegolf.com",
-    gearText: "Left a few balls in the woods today? Restock tour-grade golf balls and gear for your next round — check out Vice Golf →",
+    gearText: "Left a few balls in the woods today? Restock tour-grade golf balls and gear for your next round. Check out Vice Golf →",
     gearCta: "Check Out Vice Golf →"
   },
   snell: {
     name: "Snell Golf",
     url: "https://www.snellgolf.com",
-    gearText: "Need a fresh sleeve for next weekend? Get honest tour performance without overpaying — check out Snell Golf →",
+    gearText: "Need a fresh sleeve for next weekend? Get honest tour performance without overpaying. Check out Snell Golf →",
     gearCta: "Check Out Snell Golf →"
   },
   haywood: {
     name: "Haywood Golf",
     url: "https://www.haywoodgolf.com",
-    gearText: "Rough day with the irons? Step into clean, no-nonsense DTC clubs built for everyday players — check out Haywood Golf →",
+    gearText: "Rough day with the irons? Step into clean, no-nonsense DTC clubs built for everyday players. Check out Haywood Golf →",
     gearCta: "Check Out Haywood Golf →"
   },
   stix: {
     name: "Stix Golf",
     url: "https://stix.golf",
-    gearText: "Want a simpler, more forgiving setup for your next round? Explore modern complete club sets — check out Stix Golf →",
+    gearText: "Want a simpler, more forgiving setup for your next round? Explore modern complete club sets. Check out Stix Golf →",
     gearCta: "Check Out Stix Golf →"
   },
   lazrus: {
     name: "Lazrus Golf",
     url: "https://lazrusgolf.com",
-    gearText: "Rough day with the wedges or irons? Upgrade to solid clubs without the country club ego — check out Lazrus Golf →",
+    gearText: "Rough day with the wedges or irons? Upgrade to solid clubs without the country club ego. Check out Lazrus Golf →",
     gearCta: "Check Out Lazrus Golf →"
   },
   sunday: {
     name: "Sunday Golf",
     url: "https://www.sundaygolf.com",
-    gearText: "Make your next weekend loop lighter and easier to carry — check out bags and gear from Sunday Golf →",
+    gearText: "Make your next weekend loop lighter and easier to carry. Check out bags and gear from Sunday Golf →",
     gearCta: "Check Out Sunday Golf →"
   },
   pinsaces: {
     name: "Pins & Aces",
     url: "https://pinsandaces.com",
-    gearText: "Keep the good vibes rolling past the 18th green — upgrade your headcovers, apparel, and accessories at Pins & Aces →",
+    gearText: "Keep the good vibes rolling past the 18th green. Upgrade your headcovers, apparel, and accessories at Pins & Aces →",
     gearCta: "Check Out Pins & Aces →"
   },
   badbirdie: {
     name: "Bad Birdie",
     url: "https://badbirdiegolf.com",
-    gearText: "Look sharp for next Saturday's tee time — refresh your golf polo and apparel rotation at Bad Birdie →",
+    gearText: "Look sharp for next Saturday's tee time. Refresh your golf polo and apparel rotation at Bad Birdie →",
     gearCta: "Check Out Bad Birdie →"
   },
   caley: {
     name: "Caley Golf",
     url: "https://caleygolf.com",
-    gearText: "Looking for more forgiveness on approach shots? Discover clean, direct-to-player irons — check out Caley Golf →",
+    gearText: "Looking for more forgiveness on approach shots? Discover clean, direct-to-player irons. Check out Caley Golf →",
     gearCta: "Check Out Caley Golf →"
   },
   birdicorn: {
     name: "Birdicorn",
     url: "https://birdicorn.com",
-    gearText: "Fix pitch marks and upgrade your pocket gear before the next outing — check out Birdicorn →",
+    gearText: "Fix pitch marks and upgrade your pocket gear before the next outing. Check out Birdicorn →",
     gearCta: "Check Out Birdicorn →"
   },
   ghost: {
     name: "Ghost Golf",
     url: "https://ghostgolf.com",
-    gearText: "Upgrade your bag setup with magnetic towels and ANYDAY bags built for weekend foursomes — check out Ghost Golf →",
+    gearText: "Upgrade your bag setup with magnetic towels and ANYDAY bags built for weekend foursomes. Check out Ghost Golf →",
     gearCta: "Check Out Ghost Golf →"
   },
   seedgolf: {
     name: "Seed Golf",
     url: "https://seedgolf.com",
-    gearText: "Never show up to the first tee short on golf balls — explore direct-to-player ball subscriptions at Seed Golf →",
+    gearText: "Never show up to the first tee short on golf balls. Explore direct-to-player ball subscriptions at Seed Golf →",
     gearCta: "Check Out Seed Golf →"
   },
   primo: {
     name: "Primo Golf",
     url: "https://primogolfapparel.com",
-    gearText: "Comfort and style from the first tee to the 19th hole — check out joggers and polos from Primo Golf →",
+    gearText: "Comfort and style from the first tee to the 19th hole. Check out joggers and polos from Primo Golf →",
     gearCta: "Check Out Primo Golf →"
   }
 };
@@ -1454,7 +1454,7 @@ function renderBoardView() {
   holesArr.forEach((h) => {
     html += `<td>${getHoleStrokeIndex(state, h)}</td>`;
   });
-  html += `<td>&ndash;</td></tr>`;
+  html += `<td>-</td></tr>`;
 
   state.teams.forEach((team) => {
     const hcp = normalizeHandicap(team.handicap);
@@ -2839,7 +2839,7 @@ const MULLY_POOLS = {
     "I have seen better course management from a goose defending a pond.",
     "Good news: your ball is in play. Bad news: it is on the 14th fairway and we are playing Hole 6.",
     "You do not have a slice, friend. You have a boomerang with commitment issues.",
-    "At least you are getting your money's worth out of the course — you have seen every square inch of the rough.",
+    "At least you are getting your money's worth out of the course. You have seen every square inch of the rough.",
     "Your practice swing is PGA Tour. Your real swing is a cry for help."
   ],
   joke: [
@@ -2885,7 +2885,7 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["yellow", "water", "hazard", "penalty area", "pond", "creek", "front water"],
     ruling: "Add 1 penalty stroke. Replay from your previous spot or drop back-on-the-line keeping the point where your ball last crossed the yellow edge directly between you and the hole. No 2-club-length lateral relief on yellow stakes.",
-    mully: "Mully says: Yellow means no lateral bailout — step back on the line and hit a real golf shot this time."
+    mully: "Mully says: Yellow means no lateral bailout. Step back on the line and hit a real golf shot this time."
   },
   {
     id: "lost-ball",
@@ -2893,7 +2893,7 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["lost", "lost ball", "3 minutes", "three minutes", "search", "missing", "cant find"],
     ruling: "You have 3 minutes to find and identify your ball once you arrive at the search area. If it is not found, take stroke & distance (1-stroke penalty) or use Local Rule E-5 (2-stroke penalty, drop in the nearest fairway edge).",
-    mully: "Mully says: At 2 minutes and 59 seconds, let it go — that Pro V1 belongs to the squirrels now."
+    mully: "Mully says: At 2 minutes and 59 seconds, let it go. That Pro V1 belongs to the squirrels now."
   },
   {
     id: "provisional-ball",
@@ -2901,7 +2901,7 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["provisional", "re-tee", "retee", "backup", "maybe lost", "maybe ob"],
     ruling: "If your ball might be lost outside a penalty area or OB, announce 'provisional' clearly and hit another before walking forward. If you find the original in bounds within 3 minutes, you must abandon the provisional.",
-    mully: "Mully says: Always announce it out loud — hitting a 'silent provisional' is just a mulligan with a PR team."
+    mully: "Mully says: Always announce it out loud. Hitting a 'silent provisional' is just a mulligan with a PR team."
   },
   {
     id: "unplayable-lie",
@@ -2916,8 +2916,8 @@ const MULLY_RULEBOOK = [
     title: "Cart Path / Immovable Obstruction",
     tag: "USGA",
     keywords: ["cart path", "path", "asphalt", "concrete", "sprinkler", "drain", "obstruction", "immovable", "free relief"],
-    ruling: "Free relief if the path interferes with your lie, stance, or intended swing. Find the nearest point of complete relief (no closer to the hole — even if it is in the rough) and drop within 1 club-length.",
-    mully: "Mully says: Nearest point of relief does not mean 'nicest patch of fairway' — check both sides honestly."
+    ruling: "Free relief if the path interferes with your lie, stance, or intended swing. Find the nearest point of complete relief (no closer to the hole, even if it is in the rough) and drop within 1 club-length.",
+    mully: "Mully says: Nearest point of relief does not mean 'nicest patch of fairway.' Check both sides honestly."
   },
   {
     id: "gur-casual-water",
@@ -2925,7 +2925,7 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["gur", "ground under repair", "casual water", "temporary water", "puddle", "mud", "white line", "abnormal"],
     ruling: "Free relief from marked GUR or temporary standing water visible around your feet or ball. Find the nearest point of complete relief (no closer to the hole) and drop within 1 club-length.",
-    mully: "Mully says: If water squishes up around your shoes, take the free drop — nobody needs trench foot on Hole 7."
+    mully: "Mully says: If water squishes up around your shoes, take the free drop. Nobody needs trench foot on Hole 7."
   },
   {
     id: "embedded-ball",
@@ -2933,14 +2933,14 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["embedded", "plugged", "mud ball", "pitch mark", "buried", "soft ground"],
     ruling: "If your ball is embedded in its own pitch mark anywhere in the general area (fairway or rough), you get free relief. Mark it, clean it, and drop within 1 club-length of the spot right behind it, no closer to the hole.",
-    mully: "Mully says: Free relief in the rough too — modern rules finally showed some mercy for wet Pacific Northwest mornings."
+    mully: "Mully says: Free relief in the rough too. Modern rules finally showed some mercy for wet Pacific Northwest mornings."
   },
   {
     id: "loose-impediments",
     title: "Loose Impediments (Twigs, Leaves, Stones)",
     tag: "USGA",
     keywords: ["loose", "impediment", "twig", "leaf", "leaves", "stone", "rock", "pinecone", "stick", "acorn"],
-    ruling: "You may remove loose natural objects (twigs, leaves, stones, pinecones) anywhere on the course — including in bunkers and penalty areas. Just do not cause your ball to move (1-stroke penalty and replace if it does).",
+    ruling: "You may remove loose natural objects (twigs, leaves, stones, pinecones) anywhere on the course, including in bunkers and penalty areas. Just do not cause your ball to move (1-stroke penalty and replace if it does).",
     mully: "Mully says: Move the rock so you do not chip your wedge, just use surgeon hands near the ball."
   },
   {
@@ -2949,15 +2949,15 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["bunker", "sand", "trap", "rake", "grounding", "touch sand", "unplayable bunker"],
     ruling: "Do not ground your club right behind/in front of the ball or on your backswing, and do not test the sand. For an unplayable lie in a bunker: 1 stroke to drop inside the bunker (2 club-lengths or back-on-the-line), or 2 strokes to drop back-on-the-line outside the bunker.",
-    mully: "Mully says: Rake the trap when you leave — leaving footprints in a bunker is a crime against humanity."
+    mully: "Mully says: Rake the trap when you leave. Leaving footprints in a bunker is a crime against humanity."
   },
   {
     id: "flagstick-in",
     title: "Flagstick In vs. Out on the Green",
     tag: "USGA",
     keywords: ["flag", "flagstick", "pin", "leave pin in", "pull pin", "green", "putt"],
-    ruling: "Under modern USGA rules, there is zero penalty for hitting an unattended flagstick left in the hole while putting from the green. Decide before you stroke — leave it in or pull it out.",
-    mully: "Mully says: Leave the pin in on 40-footers and keep the group moving — you are not on CBS."
+    ruling: "Under modern USGA rules, there is zero penalty for hitting an unattended flagstick left in the hole while putting from the green. Decide before you stroke: leave it in or pull it out.",
+    mully: "Mully says: Leave the pin in on 40-footers and keep the group moving. You are not on CBS."
   },
   {
     id: "double-hit",
@@ -2965,7 +2965,7 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["double hit", "hit twice", "twice", "accidental", "chip twice"],
     ruling: "No extra penalty under modern rules! If you accidentally strike the ball more than once during a single swing, it counts as just 1 stroke total.",
-    mully: "Mully says: Only counts as one stroke — though your buddies are still legally allowed to laugh."
+    mully: "Mully says: Only counts as one stroke, though your buddies are still legally allowed to laugh."
   },
   {
     id: "wrong-ball",
@@ -2973,7 +2973,7 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["wrong ball", "someone elses ball", "different ball", "mistake", "identify"],
     ruling: "Hitting a wrong ball in stroke play is a 2-stroke penalty, and strokes with the wrong ball do not count. You must go back and play your own ball before teeing off on the next hole.",
-    mully: "Mully says: Put a Sharpie dot on your ball on the 1st tee — everyone plays a white Titleist 2."
+    mully: "Mully says: Put a Sharpie dot on your ball on the 1st tee. Everyone plays a white Titleist 2."
   },
   {
     id: "ball-moved-green",
@@ -2989,7 +2989,7 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["hits another ball", "hit ball", "collision", "two balls", "putting green", "stroke play"],
     ruling: "In stroke play, if both balls were on the putting green before your putt and you hit another player's ball, you take a 2-stroke penalty. Play your ball as it lies; the other player replaces theirs.",
-    mully: "Mully says: Ask your buddy to mark it if it is anywhere near your line — saves two strokes and a friendship."
+    mully: "Mully says: Ask your buddy to mark it if it is anywhere near your line. Saves two strokes and a friendship."
   },
   {
     id: "teeing-area",
@@ -2997,7 +2997,7 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["tee", "tee box", "teeing area", "markers", "in front of markers", "two club lengths"],
     ruling: "You may tee up anywhere between the markers and up to 2 club-lengths behind them. Your feet may stand outside the area, but teeing in front of the markers in stroke play is a 2-stroke penalty and you must replay.",
-    mully: "Mully says: Give yourself a clean patch of grass a club-length back — nobody needs those two extra inches."
+    mully: "Mully says: Give yourself a clean patch of grass a club-length back. Nobody needs those two extra inches."
   },
   {
     id: "ready-golf",
@@ -3005,7 +3005,7 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["order", "honors", "away", "ready golf", "who goes first", "pace", "turn"],
     ruling: "In stroke play, 'Ready Golf' is officially encouraged by the USGA whenever it is safe. If you are ready and the farthest player is still pacing off yardage or hunting a wedge, go ahead and hit.",
-    mully: "Mully says: Ready Golf saves 35 minutes a round — hit when you are ready and let honors wait for the Masters."
+    mully: "Mully says: Ready Golf saves 35 minutes a round. Hit when you are ready and let honors wait for the Masters."
   },
   {
     id: "ball-deflected",
@@ -3021,7 +3021,7 @@ const MULLY_RULEBOOK = [
     tag: "USGA",
     keywords: ["search", "kicked ball", "stepped on", "moved searching", "tall grass", "rough"],
     ruling: "No penalty if you or anyone else accidentally moves or steps on your ball while searching for it in rough or leaves. Replace it on its estimated original spot (recreate the lie if it was buried).",
-    mully: "Mully says: Finding it with your shoe still counts as finding it — put it back and hack it out."
+    mully: "Mully says: Finding it with your shoe still counts as finding it. Put it back and hack it out."
   },
   {
     id: "slg-cap-rule",
@@ -3036,23 +3036,23 @@ const MULLY_RULEBOOK = [
     title: "SLG Gimmes & Mulligans (House Rules)",
     tag: "SLG",
     keywords: ["gimme", "gimmes", "mulligan", "mulligans", "breakfast ball", "house rule", "inside the leather"],
-    ruling: "Agree on house rules on the 1st tee: common casual standards are 1 breakfast ball on Hole 1 (or 1 mulligan per 9) and gimmes inside the leather (~2 feet) only when conceded by another player — always count the conceded stroke.",
-    mully: "Mully says: A gimme is given, never taken — and a 5-footer downhill is not 'good' just because you picked it up."
+    ruling: "Agree on house rules on the 1st tee: common casual standards are 1 breakfast ball on Hole 1 (or 1 mulligan per 9) and gimmes inside the leather (~2 feet) only when conceded by another player. Always count the conceded stroke.",
+    mully: "Mully says: A gimme is given, never taken, and a 5-footer downhill is not 'good' just because you picked it up."
   },
   {
     id: "slg-handicap-net",
     title: "SLG Handicap Strokes & Net Scoring",
     tag: "SLG",
     keywords: ["handicap", "hcp", "net", "gross", "stroke index", "dots", "pops", "usga"],
-    ruling: "Enter each player's Handicap (0–54) in Outing -> Teams & Players. SLG allocates strokes automatically using USGA Stroke Index (1 = hardest hole) and marks stroke holes with gold dots (•) in Net mode.",
-    mully: "Mully says: Net scoring lets a 22-handicap beat the scratch guy fair and square — just do not sandbag."
+    ruling: "Enter each player's Handicap (0 to 54) in Outing -> Teams & Players. SLG allocates strokes automatically using USGA Stroke Index (1 = hardest hole) and marks stroke holes with gold dots (•) in Net mode.",
+    mully: "Mully says: Net scoring lets a 22-handicap beat the scratch guy fair and square. Just do not sandbag."
   },
   {
     id: "slg-pace-round-clock",
     title: "SLG Pace-of-Play & Round Clock (4:00 Standard)",
     tag: "SLG",
     keywords: ["pace", "clock", "round clock", "4 hours", "4:00", "slow play", "timer", "behind"],
-    ruling: "SLG tracks your group against the 4:00 18-hole pace standard (~13:20 per hole). Tap Start Round Clock in the Outing tab or Scorecard pill to see if you are ahead, on pace, or behind — stay right behind the group ahead.",
+    ruling: "SLG tracks your group against the 4:00 18-hole pace standard (~13:20 per hole). Tap Start Round Clock in the Outing tab or Scorecard pill to see if you are ahead, on pace, or behind. Stay right behind the group ahead.",
     mully: "Mully says: Your spot on the course is behind the group in front of you, not in front of the group behind you."
   }
 ];
@@ -3188,7 +3188,7 @@ function getMullyOfflineReply(rawInput) {
   }
   // App Help: Switch Gross / Net
   if (/\b(switch|toggle|change|turn on|show)\b.*\b(gross|net)\b|\bgross\s*(\/|or|vs|and)\s*net\b/.test(q)) {
-    return "Tap the Gross / Net (HCP) toggle right at the top of the Scorecard or Leaderboard tab. Make sure each player's HCP (0–54) is entered in Outing → Teams & Players so USGA stroke dots (•) appear.";
+    return "Tap the Gross / Net (HCP) toggle right at the top of the Scorecard or Leaderboard tab. Make sure each player's HCP (0 to 54) is entered in Outing → Teams & Players so USGA stroke dots (•) appear.";
   }
   // App Help: Save to Home Screen / Install PWA
   if (/\b(home screen|homescreen|install|download|app icon|shortcut|bookmark|iphone|safari|android|pwa)\b/.test(q)) {
@@ -3204,7 +3204,7 @@ function getMullyOfflineReply(rawInput) {
   }
   // App Help: Handicap & Net Scoring
   if (/\b(handicap|hcp|net|stroke index|dots?|strokes received)\b/.test(q)) {
-    return "Easy one. Go to the Outing tab, punch each player's HCP (0–54) into Teams & Players, then flip the Gross / Net toggle on the Scorecard or Board. Gold dots (•) show which holes get strokes using USGA Stroke Index.";
+    return "Easy one. Go to the Outing tab, punch each player's HCP (0 to 54) into Teams & Players, then flip the Gross / Net toggle on the Scorecard or Board. Gold dots (•) show which holes get strokes using USGA Stroke Index.";
   }
   // App Help: Stroke Limit / Caps
   if (/\b(cap|limit|double par|triple|max 8|pick up)\b/.test(q)) {
@@ -3212,7 +3212,7 @@ function getMullyOfflineReply(rawInput) {
   }
   // App Help: QR / Sharing / Sync
   if (/\b(qr|share|sync|join|cart|link|scan)\b/.test(q)) {
-    return "Tap QR Share in the top bar (or Outing → Live Lobby). Your buddies point their camera at it and load your course, teams, and caps in 3 seconds — zero app store download. Check 'Include current hole scores' for Cart Sync.";
+    return "Tap QR Share in the top bar (or Outing → Live Lobby). Your buddies point their camera at it and load your course, teams, and caps in 3 seconds, with zero app store download. Check 'Include current hole scores' for Cart Sync.";
   }
   // App Help: GPS / Courses / Yardages
   if (/\b(gps|yard|pin|drive|layup|map|course|satellite|search)\b/.test(q)) {
@@ -3224,7 +3224,7 @@ function getMullyOfflineReply(rawInput) {
   }
   // App Help: Pass / Pricing
   if (/\b(pass|price|cost|free|unlock|pay|season|outing|voucher)\b/.test(q)) {
-    return "Holes 1–3 and the live GPS rangefinder are free forever. Unlock all 18 holes with a $9.99 Single Outing Pass ($2.50/player in a foursome) or lock in the $39/yr Founding Golfer Season Pass.";
+    return "Holes 1 to 3 and the live GPS rangefinder are free forever. Unlock all 18 holes with a $9.99 Single Outing Pass ($2.50/player in a foursome) or lock in the $39/yr Founding Golfer Season Pass.";
   }
   // General App Help chip
   if (/\b(app help|help|how do i|how does|tutorial|guide)\b/.test(q)) {
@@ -3256,7 +3256,7 @@ function getMullyOfflineReply(rawInput) {
   }
 
   // Default dry exasperated Mully reply
-  return `${pickFromMullyPool("golf")} (Also, ask me any golf rule like OB, water, or cart path — or tap Rulebook / App Help above.)`;
+  return `${pickFromMullyPool("golf")} (Also, ask me any golf rule like OB, water, or cart path, or tap Rulebook / App Help above.)`;
 }
 
 function appendMullyMessage(sender, text) {
@@ -3319,7 +3319,7 @@ function openMullyModal(mode = "chat") {
     if (log && log.children.length === 0) {
       appendMullyMessage(
         "mully",
-        "Alright, what are we dealing with today? Ask me any golf rule (OB, water, cart path), tap Rulebook, or ask for App Help — I have your back."
+        "Alright, what are we dealing with today? Ask me any golf rule (OB, water, cart path), tap Rulebook, or ask for App Help. I have your back."
       );
     }
     setMullyTab(mode === "rulebook" ? "rulebook" : "chat");
@@ -3353,7 +3353,7 @@ function initMullyMascot() {
   const statusNote = document.getElementById("mully-status-note");
 
   if (statusNote) {
-    statusNote.textContent = MULLY_API_URL ? "Clubhouse Caddie · Live AI" : "Clubhouse Caddie · Offline Ready";
+    statusNote.textContent = MULLY_API_URL ? "Clubhouse Caddie · Live Mode" : "Clubhouse Caddie · Offline Ready";
   }
 
   renderMullyRulebook("");
@@ -3473,12 +3473,12 @@ function initGolfQuoteBar() {
       bar.classList.add("is-fading");
       setTimeout(() => {
         textEl.textContent = q.text;
-        authorEl.textContent = `\u2014 ${q.author}`;
+        authorEl.textContent = `- ${q.author}`;
         bar.classList.remove("is-fading");
       }, 180);
     } else {
       textEl.textContent = q.text;
-      authorEl.textContent = `\u2014 ${q.author}`;
+      authorEl.textContent = `- ${q.author}`;
     }
   };
 
@@ -3663,10 +3663,10 @@ function renderHostLobbyCard() {
 
   if (startBtn && statusCopy) {
     if (room.status === "active") {
-      startBtn.textContent = "Round Active — Go to Live Scorecard";
+      startBtn.textContent = "Round Active: Go to Live Scorecard";
       statusCopy.textContent = `Round started${room.startedAt ? ` at ${new Date(room.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}. All connected phones are live on the scorecard.`;
     } else if (room.status === "completed") {
-      startBtn.textContent = "Round Completed — View 19th-Hole Report";
+      startBtn.textContent = "Round Completed: View 19th-Hole Report";
       statusCopy.textContent = "This outing has been finalized at the 19th-Hole Report.";
     } else {
       startBtn.textContent = "Start Round (Open Live Scorecard)";
@@ -4075,7 +4075,7 @@ function renderSeasonMiniScorecard(round) {
   holes.forEach((h) => {
     html += `<td>${h.si ?? "-"}</td>`;
   });
-  html += `<td>&ndash;</td></tr>`;
+  html += `<td>-</td></tr>`;
 
   html += `<tr><td class="sticky-col">Gross</td>`;
   holes.forEach((h) => {
@@ -4139,7 +4139,7 @@ function renderSeasonLogView() {
   const hcpValEl = document.getElementById("stat-slg-hcp");
   const hcpTrendEl = document.getElementById("stat-slg-hcp-trend");
   if (hcpValEl) {
-    hcpValEl.textContent = hcpStats.index !== null ? hcpStats.index.toFixed(1) : "–";
+    hcpValEl.textContent = hcpStats.index !== null ? hcpStats.index.toFixed(1) : "-";
   }
   if (hcpTrendEl) {
     hcpTrendEl.classList.remove("is-down", "is-up");
@@ -4157,9 +4157,9 @@ function renderSeasonLogView() {
   // Filtered year stats
   const yearRounds = allRounds.filter((r) => (Number(r.year) || new Date(r.date).getFullYear()) === seasonLogSelectedYear);
   const roundsCount = yearRounds.length;
-  const avgGross = roundsCount ? (yearRounds.reduce((s, r) => s + r.grossTotal, 0) / roundsCount).toFixed(1) : "–";
-  const avgNet = roundsCount ? (yearRounds.reduce((s, r) => s + r.netTotal, 0) / roundsCount).toFixed(1) : "–";
-  const bestRound = roundsCount ? Math.min(...yearRounds.map((r) => r.grossTotal)) : "–";
+  const avgGross = roundsCount ? (yearRounds.reduce((s, r) => s + r.grossTotal, 0) / roundsCount).toFixed(1) : "-";
+  const avgNet = roundsCount ? (yearRounds.reduce((s, r) => s + r.netTotal, 0) / roundsCount).toFixed(1) : "-";
+  const bestRound = roundsCount ? Math.min(...yearRounds.map((r) => r.grossTotal)) : "-";
 
   const elCount = document.getElementById("stat-rounds-played");
   const elAvgG = document.getElementById("stat-avg-gross");
@@ -4410,7 +4410,7 @@ function getRoundClockStats() {
       : deltaMinutes < 0
         ? `${Math.abs(deltaMinutes)}m ahead of 4:00 pace`
         : `${deltaMinutes}m behind 4:00 pace`;
-  const toastText = `Started ${startTimeStr} · Elapsed ${durationFormatted} (Hole ${paceHole}) · ${paceSummary} — Marshall-proof pace receipt!`;
+  const toastText = `Started ${startTimeStr} · Elapsed ${durationFormatted} (Hole ${paceHole}) · ${paceSummary}. Marshall-proof pace receipt!`;
 
   return {
     startedAt,
