@@ -4484,3 +4484,25 @@ if (urlFlags.hadLiveRoomJoin && pendingGuestRoomCode) {
 }
 renderVoucherPreview();
 updatePwaInstallUi();
+
+// GHL Affiliate Manager am_id pass-through (persists ?am_id=... and appends to join.strokelimit.com links)
+(function initAffiliateAmIdPassthrough() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const incoming = (params.get("am_id") || "").trim();
+    if (incoming && /^[a-zA-Z0-9_-]{1,64}$/.test(incoming)) {
+      localStorage.setItem("slg_am_id", incoming);
+    }
+    const stored = (localStorage.getItem("slg_am_id") || "").trim();
+    if (!stored) return;
+    document.querySelectorAll('a[href*="join.strokelimit.com"]').forEach((a) => {
+      try {
+        const u = new URL(a.href);
+        if (!u.searchParams.has("am_id")) {
+          u.searchParams.set("am_id", stored);
+          a.href = u.toString();
+        }
+      } catch (_) {}
+    });
+  } catch (_) {}
+})();
