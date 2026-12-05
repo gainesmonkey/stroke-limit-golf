@@ -2,7 +2,7 @@
 // Cache-first for static app shell so offline scoring never breaks on Hole 14.
 // Network-first for map tiles and external CDN assets; live course API calls pass through cleanly.
 
-const CACHE_NAME = "slg-static-v3.2";
+const CACHE_NAME = "slg-static-v3.3";
 const TILE_CACHE_NAME = "slg-tiles-v1.5";
 
 const STATIC_ASSETS = [

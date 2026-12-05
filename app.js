@@ -63,18 +63,161 @@ const URL_PASS_TOKENS = {
   group2026: "outing",
   season2026: "season",
   sully2026: "season",
-  bombtech2026: "season"
+  bombtech2026: "season",
+  sub70: "season",
+  takomo: "season",
+  vicegolf: "season",
+  snell: "season",
+  haywood: "season",
+  stix: "season",
+  lazrus: "season",
+  sunday: "season",
+  pinsaces: "season",
+  badbirdie: "season",
+  caley: "season",
+  birdicorn: "season",
+  ghost: "season",
+  seedgolf: "season",
+  primo: "season"
 };
 const VALID_PASS_CODES = {
   GROUP2026: "outing",
   STROKELIMIT: "outing",
   SEASON2026: "season",
   SULLY2026: "season",
-  BOMBTECH2026: "season"
+  BOMBTECH2026: "season",
+  SUB70: "season",
+  TAKOMO: "season",
+  VICEGOLF: "season",
+  SNELL: "season",
+  HAYWOOD: "season",
+  STIX: "season",
+  LAZRUS: "season",
+  SUNDAY: "season",
+  PINSACES: "season",
+  BADBIRDIE: "season",
+  CALEY: "season",
+  BIRDICORN: "season",
+  GHOST: "season",
+  SEEDGOLF: "season",
+  PRIMO: "season"
 };
 const SPONSOR_PASS_KEYS = {
   sully2026: "bombtech",
-  bombtech2026: "bombtech"
+  bombtech2026: "bombtech",
+  sub70: "sub70",
+  takomo: "takomo",
+  vicegolf: "vicegolf",
+  snell: "snell",
+  haywood: "haywood",
+  stix: "stix",
+  lazrus: "lazrus",
+  sunday: "sunday",
+  pinsaces: "pinsaces",
+  badbirdie: "badbirdie",
+  caley: "caley",
+  birdicorn: "birdicorn",
+  ghost: "ghost",
+  seedgolf: "seedgolf",
+  primo: "primo"
+};
+const SPONSOR_CONFIGS = {
+  bombtech: {
+    name: "BombTech Golf",
+    url: "https://www.bombtechgolf.com/",
+    gearText: "Rough day with the irons? Maybe it's time for a new set of clubs — check out BombTech Golf →",
+    gearCta: "Check Out BombTech Golf →"
+  },
+  sub70: {
+    name: "Sub 70 Golf",
+    url: "https://www.golfsub70.com",
+    gearText: "Rough day with the irons? Dial in tour-grade direct-to-player clubs without the markup — check out Sub 70 Golf →",
+    gearCta: "Check Out Sub 70 Golf →"
+  },
+  takomo: {
+    name: "Takomo Golf",
+    url: "https://takomogolf.com",
+    gearText: "Ready to break 90 with cleaner iron strikes? Upgrade your bag without the retail markup — check out Takomo Golf →",
+    gearCta: "Check Out Takomo Golf →"
+  },
+  vicegolf: {
+    name: "Vice Golf",
+    url: "https://www.vicegolf.com",
+    gearText: "Left a few balls in the woods today? Restock tour-grade golf balls and gear for your next round — check out Vice Golf →",
+    gearCta: "Check Out Vice Golf →"
+  },
+  snell: {
+    name: "Snell Golf",
+    url: "https://www.snellgolf.com",
+    gearText: "Need a fresh sleeve for next weekend? Get honest tour performance without overpaying — check out Snell Golf →",
+    gearCta: "Check Out Snell Golf →"
+  },
+  haywood: {
+    name: "Haywood Golf",
+    url: "https://www.haywoodgolf.com",
+    gearText: "Rough day with the irons? Step into clean, no-nonsense DTC clubs built for everyday players — check out Haywood Golf →",
+    gearCta: "Check Out Haywood Golf →"
+  },
+  stix: {
+    name: "Stix Golf",
+    url: "https://stix.golf",
+    gearText: "Want a simpler, more forgiving setup for your next round? Explore modern complete club sets — check out Stix Golf →",
+    gearCta: "Check Out Stix Golf →"
+  },
+  lazrus: {
+    name: "Lazrus Golf",
+    url: "https://lazrusgolf.com",
+    gearText: "Rough day with the wedges or irons? Upgrade to solid clubs without the country club ego — check out Lazrus Golf →",
+    gearCta: "Check Out Lazrus Golf →"
+  },
+  sunday: {
+    name: "Sunday Golf",
+    url: "https://www.sundaygolf.com",
+    gearText: "Make your next weekend loop lighter and easier to carry — check out bags and gear from Sunday Golf →",
+    gearCta: "Check Out Sunday Golf →"
+  },
+  pinsaces: {
+    name: "Pins & Aces",
+    url: "https://pinsandaces.com",
+    gearText: "Keep the good vibes rolling past the 18th green — upgrade your headcovers, apparel, and accessories at Pins & Aces →",
+    gearCta: "Check Out Pins & Aces →"
+  },
+  badbirdie: {
+    name: "Bad Birdie",
+    url: "https://badbirdiegolf.com",
+    gearText: "Look sharp for next Saturday's tee time — refresh your golf polo and apparel rotation at Bad Birdie →",
+    gearCta: "Check Out Bad Birdie →"
+  },
+  caley: {
+    name: "Caley Golf",
+    url: "https://caleygolf.com",
+    gearText: "Looking for more forgiveness on approach shots? Discover clean, direct-to-player irons — check out Caley Golf →",
+    gearCta: "Check Out Caley Golf →"
+  },
+  birdicorn: {
+    name: "Birdicorn",
+    url: "https://birdicorn.com",
+    gearText: "Fix pitch marks and upgrade your pocket gear before the next outing — check out Birdicorn →",
+    gearCta: "Check Out Birdicorn →"
+  },
+  ghost: {
+    name: "Ghost Golf",
+    url: "https://ghostgolf.com",
+    gearText: "Upgrade your bag setup with magnetic towels and ANYDAY bags built for weekend foursomes — check out Ghost Golf →",
+    gearCta: "Check Out Ghost Golf →"
+  },
+  seedgolf: {
+    name: "Seed Golf",
+    url: "https://seedgolf.com",
+    gearText: "Never show up to the first tee short on golf balls — explore direct-to-player ball subscriptions at Seed Golf →",
+    gearCta: "Check Out Seed Golf →"
+  },
+  primo: {
+    name: "Primo Golf",
+    url: "https://primogolfapparel.com",
+    gearText: "Comfort and style from the first tee to the 19th hole — check out joggers and polos from Primo Golf →",
+    gearCta: "Check Out Primo Golf →"
+  }
 };
 const TOURNAMENT_CODES = {
   CHARITY2026: "Charity Scramble Guest Pass",
@@ -302,16 +445,69 @@ function applyPassUnlock(tier = "outing", meta = {}) {
   renderSponsorElements();
 }
 
+function buildSponsorUrl(baseUrl, medium, campaign) {
+  const sep = baseUrl.includes("?") ? "&" : "?";
+  return `${baseUrl}${sep}utm_source=strokelimit&utm_medium=${encodeURIComponent(medium)}&utm_campaign=${encodeURIComponent(campaign)}`;
+}
+
 function renderSponsorElements() {
-  const isBombTech = state.sponsor === "bombtech";
+  const cfg = state.sponsor ? SPONSOR_CONFIGS[state.sponsor] || null : null;
+  const hasSponsor = Boolean(cfg);
+
   const topbarSponsor = document.getElementById("topbar-sponsor-bar");
-  if (topbarSponsor) topbarSponsor.classList.toggle("hidden", !isBombTech);
+  if (topbarSponsor) {
+    topbarSponsor.classList.toggle("hidden", !hasSponsor);
+    if (hasSponsor) {
+      const link = topbarSponsor.querySelector("a");
+      if (link) {
+        link.href = buildSponsorUrl(cfg.url, "header", "btyb_watermark");
+        link.textContent = "";
+        link.append("Brought to you by ");
+        const strong = document.createElement("strong");
+        strong.textContent = cfg.name;
+        link.append(strong, " →");
+      }
+    }
+  }
+
   const scoreWatermark = document.getElementById("score-sponsor-watermark");
+  if (scoreWatermark) {
+    scoreWatermark.classList.toggle("hidden", !hasSponsor);
+    if (hasSponsor) {
+      const link = scoreWatermark.querySelector("a");
+      if (link) {
+        link.href = buildSponsorUrl(cfg.url, "app", "btyb_watermark");
+        link.textContent = `Brought to you by ${cfg.name} →`;
+      }
+    }
+  }
+
   const boardWatermark = document.getElementById("board-sponsor-watermark");
+  if (boardWatermark) {
+    boardWatermark.classList.toggle("hidden", !hasSponsor);
+    if (hasSponsor) {
+      const link = boardWatermark.querySelector("a");
+      if (link) {
+        link.href = buildSponsorUrl(cfg.url, "app", "btyb_watermark");
+        link.textContent = `Brought to you by ${cfg.name} →`;
+      }
+    }
+  }
+
   const boardClubsCard = document.getElementById("board-sponsor-clubs-card");
-  if (scoreWatermark) scoreWatermark.classList.toggle("hidden", !isBombTech);
-  if (boardWatermark) boardWatermark.classList.toggle("hidden", !isBombTech);
-  if (boardClubsCard) boardClubsCard.classList.toggle("hidden", !isBombTech);
+  if (boardClubsCard) {
+    boardClubsCard.classList.toggle("hidden", !hasSponsor);
+    if (hasSponsor) {
+      boardClubsCard.setAttribute("aria-label", `${cfg.name} Partner Note`);
+      const textEl = boardClubsCard.querySelector(".sponsor-clubs-text");
+      if (textEl) textEl.textContent = cfg.gearText;
+      const ctaEl = boardClubsCard.querySelector(".sponsor-clubs-cta");
+      if (ctaEl) {
+        ctaEl.href = buildSponsorUrl(cfg.url, "19th_hole", "btyb_recap");
+        ctaEl.textContent = cfg.gearCta;
+      }
+    }
+  }
 }
 
 function showToast(message) {
