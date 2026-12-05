@@ -21,6 +21,7 @@ rules_version = '2';
 //   - passType: string (optional, 'free_trial' | 'single_round' | 'tournament' | 'season')
 //   - passUnlocked: bool (optional)
 //   - passTier: string | null (optional, max 40 chars)
+//   - sponsor: string | null (optional, max 40 chars)
 //   - holesCount: int (optional, 1..36)
 //   - startingHole: int (optional, 1..18)
 //   - format: string (optional, max 40 chars)
@@ -131,6 +132,7 @@ service cloud.firestore {
         'passType',
         'passUnlocked',
         'passTier',
+        'sponsor',
         'holesCount',
         'startingHole',
         'format',
@@ -164,6 +166,7 @@ service cloud.firestore {
         (!('passType' in data) || data.passType in ['free_trial', 'single_round', 'tournament', 'season']) &&
         (!('passUnlocked' in data) || data.passUnlocked is bool) &&
         validOptionalNullableString(data, 'passTier', 40) &&
+        validOptionalNullableString(data, 'sponsor', 40) &&
         (!('holesCount' in data) || (data.holesCount is int && data.holesCount >= 1 && data.holesCount <= 36)) &&
         (!('startingHole' in data) || (data.startingHole is int && data.startingHole >= 1 && data.startingHole <= 18)) &&
         validOptionalString(data, 'format', 40) &&
