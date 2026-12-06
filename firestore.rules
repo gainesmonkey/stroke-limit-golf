@@ -39,6 +39,17 @@ rules_version = '2';
 //   - createdAt: string | timestamp (optional, max 40 chars if string)
 //   - updatedAt: string | timestamp (optional, max 40 chars if string)
 //
+// Collection: arcade_leaderboards/{gameId}/scores
+//   (Sunrise Plaza Mall Arcade public Top-8 global high-score leaderboards)
+// Parent Document ID (gameId):
+//   ^(tapper|stockroom|dialup|parking|breaker|latefee|rampage|aislerunner|lander|y2k)$
+// Document ID (scoreId): auto-generated or client-provided ID (immutable, append-only)
+// Fields:
+//   - initials: string (required, immutable, matches ^[A-Z0-9]{3}$)
+//   - score: int (required, immutable, 1..999999)
+//   - wave: int (required, immutable, 1..99)
+//   - createdAt: string (required, immutable, 10..40 chars)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -68,6 +79,11 @@ service cloud.firestore {
 
     function isValidRoomCode(roomCode) {
       return roomCode is string && roomCode.matches('^SLG-[A-Z0-9]{4,8}$');
+    }
+
+    function isValidArcadeGame(gameId) {
+      return gameId is string &&
+        gameId.matches('^(tapper|stockroom|dialup|parking|breaker|latefee|rampage|aislerunner|lander|y2k)$');
     }
 
     function hasRequiredFields(fields) {
@@ -185,6 +201,24 @@ service cloud.firestore {
         validOptionalTimestampOrString(data, 'updatedAt');
     }
 
+    function isValidArcadeScore(data) {
+      let allowedFields = ['initials', 'score', 'wave', 'createdAt'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.initials is string &&
+        data.initials.matches('^[A-Z0-9]{3}$') &&
+        data.score is int &&
+        data.score >= 1 &&
+        data.score <= 999999 &&
+        data.wave is int &&
+        data.wave >= 1 &&
+        data.wave <= 99 &&
+        data.createdAt is string &&
+        data.createdAt.size() >= 10 &&
+        data.createdAt.size() <= 40;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -224,6 +258,19 @@ service cloud.firestore {
         request.resource.data.hostDeviceId == resource.data.hostDeviceId;
 
       allow delete: if false;
+    }
+
+    // Sunrise Plaza Mall Arcade public Top-8 global high-score leaderboards
+    match /arcade_leaderboards/{gameId}/scores/{scoreId} {
+      // Public read scoped strictly to valid cabinet IDs (supports REST runQuery / list)
+      allow read: if isValidArcadeGame(gameId);
+
+      // Append-only score submission with strict schema, type, regex, and range validation
+      allow create: if isValidArcadeGame(gameId) &&
+        isValidArcadeScore(request.resource.data);
+
+      // Immutable scores: no tampering or deletion allowed
+      allow update, delete: if false;
     }
 
     // Default deny all other collections and subcollections
