@@ -440,6 +440,8 @@ function applyPassUnlock(tier = "outing", meta = {}) {
   }
   if (meta.sponsor) {
     state.sponsor = meta.sponsor;
+  } else {
+    state.sponsor = null;
   }
   saveState();
   renderSponsorElements();
