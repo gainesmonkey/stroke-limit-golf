@@ -207,8 +207,8 @@
         <p class="home-subcopy">Scan one QR code on the 1st tee to load your course, track live satellite yards to the pin, and enforce Double-Par Stroke Limit caps so slow groups keep moving. Finish the round with a crisp 19th-Hole scorecard you can text or print, with zero app store download and zero golfer logins.</p>
 
         <div class="home-hero-actions">
-          <button type="button" class="btn btn-hero-primary" id="btn-home-open-score">Open Scorecard &amp; GPS (Free)</button>
-          <button type="button" class="btn btn-gold" id="btn-home-open-pass">Founding Golfer Pass ($39/yr)</button>
+          <button type="button" class="btn btn-hero-primary" id="btn-home-open-score">Try for Free (Scorecard &amp; GPS)</button>
+          <button type="button" class="btn btn-hero-secondary" id="btn-home-open-pass">View Passes ($9.99 Outing / $39 Season)</button>
         </div>
 
         <div class="home-hero-gift-wrap">
@@ -221,6 +221,39 @@
           <span class="home-trust-pill">Offline PWA Support</span>
         </div>
       </div>
+
+      <section id="home-how-it-works" class="card home-how-card" aria-label="How Stroke Limit Golf Works">
+        <div class="card-header-row">
+          <div>
+            <div class="card-kicker">HOW IT WORKS IN 60 SECONDS</div>
+            <h2 class="home-section-title">From Your Couch to the 1st Tee</h2>
+          </div>
+          <span class="badge-emerald">No App Download</span>
+        </div>
+        <div class="home-how-grid">
+          <div class="home-how-step">
+            <div class="home-how-num" aria-hidden="true">1</div>
+            <div>
+              <h3 class="home-how-title">Pick Your Course &amp; Pace Rule</h3>
+              <p class="home-how-copy">Search any course worldwide or select a preset, pick 9 or 18 holes, and choose Double Par, Triple Bogey, or Max 8.</p>
+            </div>
+          </div>
+          <div class="home-how-step">
+            <div class="home-how-num" aria-hidden="true">2</div>
+            <div>
+              <h3 class="home-how-title">Flash 1st-Tee QR, No App Download</h3>
+              <p class="home-how-copy">Your group scans with their phone camera right in Safari or Chrome. Zero app store downloads and zero golfer logins.</p>
+            </div>
+          </div>
+          <div class="home-how-step">
+            <div class="home-how-num" aria-hidden="true">3</div>
+            <div>
+              <h3 class="home-how-title">Play Holes 1-3 + GPS Free, Export 19th Hole</h3>
+              <p class="home-how-copy">Test live GPS yardages and Holes 1 to 3 free before unlocking a full round, then share a PNG or PDF scorecard at the 19th hole.</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <div class="home-section-head">
         <div class="card-kicker">BUILT FOR DAYLIGHT GOLF &amp; FAST PACE</div>
@@ -278,37 +311,74 @@
         </article>
       </div>
 
-      <div class="card home-pricing-card">
+      <div id="home-pricing-section" class="card home-pricing-card">
         <div class="card-header-row">
           <div>
             <div class="card-kicker">HONEST CLUBHOUSE PRICING</div>
-            <h2 class="home-pricing-title">Skip the $99 Golf Subscriptions</h2>
+            <h2 class="home-pricing-title">All 3 Passes, Zero $99 Subscriptions</h2>
           </div>
           <span class="badge-emerald" id="home-pass-status-badge">Founding Rate Open</span>
         </div>
 
-        <div class="home-compare-list" aria-label="Golf app price comparison">
-          <div class="home-compare-row is-competitor">
-            <span class="compare-name">18Birdies Premium</span>
-            <span class="compare-price-old">$99.99/yr</span>
-          </div>
-          <div class="home-compare-row is-competitor">
-            <span class="compare-name">Golfshot Pro</span>
-            <span class="compare-price-old">$79.99/yr</span>
-          </div>
-          <div class="home-compare-row is-winner">
-            <div>
-              <div class="compare-winner-label">Stroke Limit Golf</div>
-              <div class="compare-winner-detail">$9.99 Single Outing ($2.50/player) or $39/yr Founding Golfer Rate (Reg. $49/yr starting Jan 15, plus 15% off Pro Shop Drop #1)</div>
+        <p class="home-compare-note">Compare: 18Birdies Premium ($99.99/yr) &middot; Golfshot Pro ($79.99/yr). One Stroke Limit Golf host covers the whole group.</p>
+
+        <div class="home-tiers-grid" aria-label="Stroke Limit Golf pass tiers">
+          <article class="home-tier-card">
+            <div class="tier-badge">SINGLE OUTING</div>
+            <h3 class="tier-name">Single Outing Pass</h3>
+            <div class="tier-price-row">
+              <span class="tier-price">$9.99</span>
+              <span class="tier-period">one-time</span>
             </div>
-            <div class="compare-winner-tag">$9.99 / $39</div>
-          </div>
+            <div class="tier-sub">$2.50/player in a foursome</div>
+            <ul class="tier-list">
+              <li>Full 9 &amp; 18-hole scoring for one outing</li>
+              <li>Skins, Closest to Pin &amp; Longest Drive</li>
+              <li>1st-Tee QR join &amp; live cart sync</li>
+              <li>19th-Hole shareable PNG &amp; PDF export</li>
+            </ul>
+            <a id="btn-home-checkout-outing" class="btn btn-primary btn-full" href="https://buy.stripe.com/fZu7sL6aDdAN5v71zP6g80r" target="_blank" rel="noopener">Get Outing Pass ($9.99)</a>
+          </article>
+
+          <article class="home-tier-card is-featured">
+            <div class="tier-badge tier-badge-gold">FOUNDING GOLFER RATE</div>
+            <h3 class="tier-name">Founding Golfer Season Pass</h3>
+            <div class="tier-price-row">
+              <span class="tier-price">$39</span>
+              <span class="tier-period">/yr</span>
+              <span class="tier-anchor">$49/yr</span>
+            </div>
+            <div class="tier-sub">Available through Jan 14, 2027 (saves $10/yr)</div>
+            <ul class="tier-list">
+              <li>Unlimited rounds &amp; scrambles all season</li>
+              <li>My Season Log &amp; auto SLG Handicap Index</li>
+              <li>Full live GPS rangefinder &amp; drive tracker</li>
+              <li><strong>15% off Pro Shop Drop #1 (code SLG15)</strong></li>
+            </ul>
+            <a id="btn-home-checkout-season" class="btn btn-gold btn-full" href="https://buy.stripe.com/5kQ5kD1Un9kx5v792h6g80t" target="_blank" rel="noopener">Get Founding Pass ($39/yr)</a>
+          </article>
+
+          <article class="home-tier-card">
+            <div class="tier-badge tier-badge-muted">STANDARD ANNUAL TIER</div>
+            <h3 class="tier-name">Regular Season Pass</h3>
+            <div class="tier-price-row">
+              <span class="tier-price">$49</span>
+              <span class="tier-period">/yr</span>
+            </div>
+            <div class="tier-sub">Standard rate starting Jan 15, 2027</div>
+            <ul class="tier-list">
+              <li>All Founding Season Pass features included</li>
+              <li>Unlimited 18-hole rounds &amp; 1st-Tee QR lobbies</li>
+              <li>Unlimited 19th-Hole PNG &amp; print exports</li>
+              <li>Lock in $39/yr now before Jan 15</li>
+            </ul>
+            <a id="btn-home-checkout-regular" class="btn btn-outline btn-full" href="https://buy.stripe.com/5kQ5kD1Un9kx5v792h6g80t" target="_blank" rel="noopener">Lock In $39/yr Now (Reg. $49)</a>
+          </article>
         </div>
 
-        <div class="home-pricing-actions">
-          <a id="btn-home-checkout-season" class="btn btn-gold" href="https://buy.stripe.com/5kQ5kD1Un9kx5v792h6g80t" target="_blank" rel="noopener">Get Founding Pass ($39/yr)</a>
-          <a id="btn-home-checkout-outing" class="btn btn-primary" href="https://buy.stripe.com/fZu7sL6aDdAN5v71zP6g80r" target="_blank" rel="noopener">Single Outing ($9.99)</a>
+        <div class="home-pricing-footer-row">
           <button type="button" class="btn btn-outline" id="btn-home-try-free">Try Holes 1 to 3 + GPS Free</button>
+          <button type="button" class="btn-home-code-link" id="btn-home-enter-code">Have a pass or tournament code? Enter code</button>
         </div>
       </div>
 

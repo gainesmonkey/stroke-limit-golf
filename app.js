@@ -618,10 +618,12 @@ function renderHomeView() {
   renderTopBar();
   const outingLink = document.getElementById("btn-home-checkout-outing");
   const seasonLink = document.getElementById("btn-home-checkout-season");
+  const regularLink = document.getElementById("btn-home-checkout-regular");
   const statusBadge = document.getElementById("home-pass-status-badge");
 
   if (outingLink) outingLink.href = CHECKOUT_OUTING_URL;
   if (seasonLink) seasonLink.href = CHECKOUT_SEASON_URL;
+  if (regularLink) regularLink.href = CHECKOUT_SEASON_URL;
   if (statusBadge) {
     if (state.passUnlocked) {
       if (state.passTier === "season") {
@@ -2123,12 +2125,15 @@ function bindEvents() {
   document.getElementById("btn-pass-pill").addEventListener("click", openPassModal);
 
   // Clubhouse Homepage actions
-  document.getElementById("btn-home-open-score").addEventListener("click", () => switchView("score"));
-  document.getElementById("btn-home-open-pass").addEventListener("click", openPassModal);
-  document.getElementById("btn-home-gift-voucher").addEventListener("click", jumpToGiftVoucher);
-  document.getElementById("btn-home-try-free").addEventListener("click", () => switchView("score"));
-  document.getElementById("btn-home-proshop-teaser").addEventListener("click", () => switchView("shop"));
-  document.getElementById("btn-home-voucher-teaser").addEventListener("click", jumpToGiftVoucher);
+  document.getElementById("btn-home-open-score")?.addEventListener("click", () => switchView("score"));
+  document.getElementById("btn-home-open-pass")?.addEventListener("click", () => {
+    document.getElementById("home-pricing-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  document.getElementById("btn-home-gift-voucher")?.addEventListener("click", jumpToGiftVoucher);
+  document.getElementById("btn-home-try-free")?.addEventListener("click", () => switchView("score"));
+  document.getElementById("btn-home-enter-code")?.addEventListener("click", openPassModal);
+  document.getElementById("btn-home-proshop-teaser")?.addEventListener("click", () => switchView("shop"));
+  document.getElementById("btn-home-voucher-teaser")?.addEventListener("click", jumpToGiftVoucher);
 
   // Hole navigation (auto-advances GPS green pin when switching active holes)
   document.getElementById("btn-prev-hole").addEventListener("click", () => {
