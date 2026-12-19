@@ -55,7 +55,7 @@ import {
 // - Season Pass ($39/yr Founding Golfer):   redirects to https://strokelimit.com/?pass=season2026
 const CHECKOUT_OUTING_URL = "https://buy.stripe.com/fZu7sL6aDdAN5v71zP6g80r";
 const CHECKOUT_SEASON_URL = "https://buy.stripe.com/5kQ5kD1Un9kx5v792h6g80t";
-const PROSHOP_WEBHOOK_URL = "https://hook.us2.make.com/lw6hbts20t0j3x6p5vz8dep7ckx3mcd2";
+const PROSHOP_WEBHOOK_URL = "https://websitesecretshopper.com/api/slg-proshop-waitlist";
 const STORAGE_KEY = "stroke_limit_golf_state_v1";
 const PROSHOP_WAITLIST_KEY = "stroke_limit_proshop_waitlist_v1";
 const URL_PASS_TOKENS = {
