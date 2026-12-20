@@ -42,7 +42,7 @@ rules_version = '2';
 // Collection: arcade_leaderboards/{gameId}/scores
 //   (Sunrise Plaza Mall Arcade public Top-8 global high-score leaderboards)
 // Parent Document ID (gameId):
-//   ^(tapper|stockroom|dialup|parking|breaker|latefee|rampage|aislerunner|lander|y2k)$
+//   ^(tapper|stockroom|dialup|parking|breaker|latefee|rampage|aislerunner|lander|y2k|pinball|mallfighter)$
 // Document ID (scoreId): auto-generated or client-provided ID (immutable, append-only)
 // Fields:
 //   - initials: string (required, immutable, matches ^[A-Z0-9]{3}$)
@@ -83,7 +83,7 @@ service cloud.firestore {
 
     function isValidArcadeGame(gameId) {
       return gameId is string &&
-        gameId.matches('^(tapper|stockroom|dialup|parking|breaker|latefee|rampage|aislerunner|lander|y2k)$');
+        gameId.matches('^(tapper|stockroom|dialup|parking|breaker|latefee|rampage|aislerunner|lander|y2k|pinball|mallfighter)$');
     }
 
     function hasRequiredFields(fields) {
@@ -219,6 +219,52 @@ service cloud.firestore {
         data.createdAt.size() <= 40;
     }
 
+    function isValidSppPartyId(partyId) {
+      return partyId is string && partyId.matches('^[a-z0-9-]{4,40}$');
+    }
+
+    function isValidSppMiniGolfScore(data) {
+      let allowedFields = ['name', 'holesCount', 'scores', 'total', 'holesInOne', 'createdAt'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 40 &&
+        data.holesCount is int &&
+        data.holesCount in [3, 6, 9] &&
+        data.scores is list &&
+        data.scores.size() == data.holesCount &&
+        data.total is int &&
+        data.total >= data.holesCount &&
+        data.total <= data.holesCount * 12 &&
+        data.holesInOne is int &&
+        data.holesInOne >= 0 &&
+        data.holesInOne <= data.holesCount &&
+        data.createdAt is string &&
+        data.createdAt.size() >= 10 &&
+        data.createdAt.size() <= 40;
+    }
+
+    function isValidSppMiniGolfLead(data) {
+      let allowedFields = ['name', 'email', 'partyId', 'emailConsent', 'createdAt'];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(['name', 'email', 'partyId', 'createdAt']) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 60 &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 120 &&
+        data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        isValidSppPartyId(data.partyId) &&
+        (!('emailConsent' in data) || data.emailConsent is bool) &&
+        data.createdAt is string &&
+        data.createdAt.size() >= 10 &&
+        data.createdAt.size() <= 40;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -271,6 +317,20 @@ service cloud.firestore {
 
       // Immutable scores: no tampering or deletion allowed
       allow update, delete: if false;
+    }
+
+    // Spokane Party People Mini-Golf live cumulative party leaderboards (public, no PII)
+    match /spp_minigolf_parties/{partyId}/scores/{scoreId} {
+      allow read: if isValidSppPartyId(partyId);
+      allow create: if isValidSppPartyId(partyId) &&
+        isValidSppMiniGolfScore(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Spokane Party People Mini-Golf optional guest emails (write-only, 100% private)
+    match /spp_minigolf_leads/{leadId} {
+      allow create: if isValidSppMiniGolfLead(request.resource.data);
+      allow read, update, delete: if false;
     }
 
     // Default deny all other collections and subcollections
