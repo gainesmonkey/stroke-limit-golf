@@ -53,6 +53,7 @@ import {
 // Live Stripe Payment Links (Gaines Capital LLC, automatic tax enabled)
 // - Single Outing Pass ($9.99):             redirects to https://strokelimit.com/?pass=outing2026
 // - Season Pass ($39/yr Founding Golfer):   redirects to https://strokelimit.com/?pass=season2026
+//   (Note: current live Season Pass base URL is CHECKOUT_SEASON_URL below; planned GHL Affiliate Manager swap target once funnel step is built: https://join.strokelimit.com/season-pass)
 const CHECKOUT_OUTING_URL = "https://buy.stripe.com/fZu7sL6aDdAN5v71zP6g80r";
 const CHECKOUT_SEASON_URL = "https://buy.stripe.com/5kQ5kD1Un9kx5v792h6g80t";
 const PROSHOP_WEBHOOK_URL = "https://websitesecretshopper.com/api/slg-proshop-waitlist";
@@ -526,12 +527,46 @@ function isHoleLocked(holeNumber) {
   return !state.passUnlocked && holeNumber > FREE_HOLE_LIMIT;
 }
 
+function getStoredAmId() {
+  try {
+    return (localStorage.getItem("slg_am_id") || "").trim();
+  } catch (_) {
+    return "";
+  }
+}
+
+function appendAmIdToUrl(rawUrl) {
+  const stored = getStoredAmId();
+  if (!stored || !rawUrl) return rawUrl;
+  try {
+    const u = new URL(rawUrl);
+    if (!u.searchParams.has("am_id")) {
+      u.searchParams.set("am_id", stored);
+    }
+    return u.toString();
+  } catch (_) {
+    return rawUrl;
+  }
+}
+
+function getSeasonCheckoutUrl() {
+  return appendAmIdToUrl(CHECKOUT_SEASON_URL);
+}
+
 function handleIncomingUrlParams() {
   const params = new URLSearchParams(window.location.search);
   let changedUrl = false;
   let hadJoinParam = false;
   let hadPassParam = false;
   let hadEventParam = false;
+
+  // 0. Persist GHL Affiliate Manager am_id early so all Season Pass & Pro Shop links receive it
+  const incomingAmId = (params.get("am_id") || "").trim();
+  if (incomingAmId && /^[a-zA-Z0-9_-]{1,64}$/.test(incomingAmId)) {
+    try {
+      localStorage.setItem("slg_am_id", incomingAmId);
+    } catch (_) {}
+  }
 
   // 1. Incoming 1st-Tee QR join payload (?join=SLG-XXXX live room OR legacy base64 payload)
   const joinPayload = params.get("join");
@@ -571,22 +606,29 @@ function handleIncomingUrlParams() {
     changedUrl = true;
   }
 
-  // 2. Instant post-checkout pass unlock (?pass=outing2026 | season2026 | group2026)
+  // 2. Instant post-checkout pass unlock (?pass=outing2026 | season2026 | group2026) or ?sponsor= alias
   const rawPassParam = params.get("pass");
-  const passParam = (rawPassParam || "").trim().toLowerCase();
-  if (rawPassParam !== null && rawPassParam.trim() !== "") {
+  const rawSponsorParam = params.get("sponsor");
+  const effectivePassRaw = (rawPassParam && rawPassParam.trim() !== "") ? rawPassParam : rawSponsorParam;
+  const passParam = (effectivePassRaw || "").trim().toLowerCase();
+  if (effectivePassRaw !== null && effectivePassRaw.trim() !== "") {
     hadPassParam = true;
   }
-  const matchedTier = URL_PASS_TOKENS[passParam];
+  let matchedTier = URL_PASS_TOKENS[passParam];
+  let directSponsor = SPONSOR_PASS_KEYS[passParam] || null;
+  if (!matchedTier && SPONSOR_CONFIGS[passParam]) {
+    matchedTier = "season";
+    directSponsor = passParam;
+  }
   if (matchedTier) {
-    const sponsor = SPONSOR_PASS_KEYS[passParam] || null;
-    applyPassUnlock(matchedTier, sponsor ? { sponsor } : {});
+    applyPassUnlock(matchedTier, directSponsor ? { sponsor: directSponsor } : {});
     showToast(
       matchedTier === "season"
         ? "Season Pass unlocked. Unlimited rounds and 15% Pro Shop perks active."
         : "Single Outing Pass unlocked. All 18 holes are open."
     );
     params.delete("pass");
+    params.delete("sponsor");
     changedUrl = true;
   }
 
@@ -622,8 +664,8 @@ function renderHomeView() {
   const statusBadge = document.getElementById("home-pass-status-badge");
 
   if (outingLink) outingLink.href = CHECKOUT_OUTING_URL;
-  if (seasonLink) seasonLink.href = CHECKOUT_SEASON_URL;
-  if (regularLink) regularLink.href = CHECKOUT_SEASON_URL;
+  if (seasonLink) seasonLink.href = getSeasonCheckoutUrl();
+  if (regularLink) regularLink.href = getSeasonCheckoutUrl();
   if (statusBadge) {
     if (state.passUnlocked) {
       if (state.passTier === "season") {
@@ -1507,7 +1549,7 @@ function renderBoardView() {
         upsellEyebrow.textContent = (state.tournamentLabel || "Tournament Guest Pass").toUpperCase();
       }
       if (upsellBtn) {
-        upsellBtn.href = CHECKOUT_SEASON_URL;
+        upsellBtn.href = getSeasonCheckoutUrl();
       }
     }
   }
@@ -1830,7 +1872,7 @@ function getVoucherData() {
   const fromVal = (document.getElementById("input-voucher-from")?.value || "").trim() || "Your Golf Crew";
   const noteVal =
     (document.getElementById("input-voucher-note")?.value || "").trim() ||
-    "Unlimited 2027 rounds and fast pace of play. Merry Christmas!";
+    "Unlimited 2027 rounds and fast pace of play. See you on the 1st tee.";
   const isSeason = state.passUnlocked && state.passTier === "season";
   return {
     to: toVal,
@@ -1859,7 +1901,7 @@ function renderVoucherPreview() {
   if (unlockLabelEl) unlockLabelEl.textContent = data.unlockLabel;
   if (unlockCopyEl) unlockCopyEl.textContent = data.unlockCopy;
   if (buyBtn) {
-    buyBtn.href = CHECKOUT_SEASON_URL;
+    buyBtn.href = getSeasonCheckoutUrl();
     buyBtn.textContent = state.passUnlocked
       ? "Buy Another $39/yr Gift Pass"
       : "Buy $39/yr Founding Pass to Unlock Print & PNG";
@@ -1933,7 +1975,7 @@ function exportVoucherPng() {
   // Top eyebrow + rate pill
   ctx.fillStyle = "#F2D27B";
   ctx.font = "800 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText("CHRISTMAS FOUNDING GOLFER GIFT VOUCHER", 82, 106);
+  ctx.fillText("FOUNDING GOLFER GIFT VOUCHER", 82, 106);
 
   drawRoundedRect(ctx, 770, 74, 348, 46, 23);
   ctx.fillStyle = "#C89B2B";
@@ -2021,7 +2063,7 @@ function exportVoucherPng() {
   return canvas.toDataURL("image/png");
 }
 
-// VIEW 5: PRO SHOP (COMING SOON)
+// VIEW 5: PRO SHOP
 function renderShopView() {
   renderTopBar();
   renderVoucherPreview();
@@ -2045,14 +2087,16 @@ function renderShopView() {
   const confirmed = document.getElementById("proshop-waitlist-confirmed");
   const emailNote = document.getElementById("proshop-confirmed-email");
 
-  feedback.textContent = "";
-  if (saved && saved.email) {
-    form.classList.add("hidden");
-    confirmed.classList.remove("hidden");
-    emailNote.textContent = `Registered email: ${saved.email}`;
-  } else {
-    form.classList.remove("hidden");
-    confirmed.classList.add("hidden");
+  if (feedback) feedback.textContent = "";
+  if (form && confirmed) {
+    if (saved && saved.email) {
+      form.classList.add("hidden");
+      confirmed.classList.remove("hidden");
+      if (emailNote) emailNote.textContent = `Registered email: ${saved.email}`;
+    } else {
+      form.classList.remove("hidden");
+      confirmed.classList.add("hidden");
+    }
   }
 }
 
@@ -2065,8 +2109,8 @@ function openPassModal() {
   document.getElementById("input-unlock-code").value = "";
 
   document.getElementById("btn-checkout-outing").href = CHECKOUT_OUTING_URL;
-  document.getElementById("btn-checkout-season").href = CHECKOUT_SEASON_URL;
-  document.getElementById("btn-upgrade-season-link").href = CHECKOUT_SEASON_URL;
+  document.getElementById("btn-checkout-season").href = getSeasonCheckoutUrl();
+  document.getElementById("btn-upgrade-season-link").href = getSeasonCheckoutUrl();
 
   const isSeason = state.passUnlocked && state.passTier === "season";
   const isTournament = state.passUnlocked && state.passTier === "tournament";
@@ -2623,10 +2667,10 @@ function bindEvents() {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "") || "golfer";
-    link.download = `stroke-limit-christmas-voucher-${slug}.png`;
+    link.download = `stroke-limit-gift-voucher-${slug}.png`;
     link.href = dataUrl;
     link.click();
-    showToast("Christmas Golfer Gift Voucher PNG saved.");
+    showToast("Golfer Gift Voucher PNG saved.");
   });
 
   document.getElementById("btn-print-voucher").addEventListener("click", () => {
@@ -2691,7 +2735,8 @@ function bindEvents() {
     if (e.target.id === "ios-install-modal") closeIosInstallModal();
   });
 
-  document.getElementById("proshop-waitlist-form").addEventListener("submit", (e) => {
+  const proshopWaitlistForm = document.getElementById("proshop-waitlist-form");
+  if (proshopWaitlistForm) proshopWaitlistForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const emailInput = document.getElementById("proshop-email-input");
     const submitBtn = document.getElementById("proshop-submit-btn");
@@ -4472,7 +4517,7 @@ function bindRoundClockEvents() {
 
 // Boot with smart auto-routing:
 // - ?join=SLG-XXXX -> Guest 1st-Tee Join Screen ("guest-join")
-// - Cold visitors / SEO / Christmas shoppers -> Clubhouse Homepage ("home")
+// - Cold visitors / SEO shoppers -> Clubhouse Homepage ("home")
 // - Returning mid-round golfers (1+ recorded score) or legacy ?join= / ?pass= / ?event= arrivals -> Scorecard ("score")
 const urlFlags = handleIncomingUrlParams();
 prefillHostHandicapFromSeasonLog();
@@ -4492,24 +4537,19 @@ if (urlFlags.hadLiveRoomJoin && pendingGuestRoomCode) {
 renderVoucherPreview();
 updatePwaInstallUi();
 
-// GHL Affiliate Manager am_id pass-through (persists ?am_id=... and appends to join.strokelimit.com links)
+// GHL Affiliate Manager am_id pass-through (persists ?am_id=... and appends to join.strokelimit.com & Season Pass links)
 (function initAffiliateAmIdPassthrough() {
   try {
-    const params = new URLSearchParams(window.location.search);
-    const incoming = (params.get("am_id") || "").trim();
-    if (incoming && /^[a-zA-Z0-9_-]{1,64}$/.test(incoming)) {
-      localStorage.setItem("slg_am_id", incoming);
-    }
-    const stored = (localStorage.getItem("slg_am_id") || "").trim();
+    const stored = getStoredAmId();
     if (!stored) return;
-    document.querySelectorAll('a[href*="join.strokelimit.com"]').forEach((a) => {
-      try {
-        const u = new URL(a.href);
-        if (!u.searchParams.has("am_id")) {
-          u.searchParams.set("am_id", stored);
-          a.href = u.toString();
+    document
+      .querySelectorAll(
+        'a[href*="join.strokelimit.com"], #btn-home-checkout-season, #btn-home-checkout-regular, #btn-board-tournament-season, #btn-voucher-buy-pass, #btn-checkout-season, #btn-upgrade-season-link'
+      )
+      .forEach((a) => {
+        if (a && a.href && a.href !== "#" && !a.href.endsWith("#")) {
+          a.href = appendAmIdToUrl(a.href);
         }
-      } catch (_) {}
-    });
+      });
   } catch (_) {}
 })();

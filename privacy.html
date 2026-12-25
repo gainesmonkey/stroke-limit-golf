@@ -179,7 +179,7 @@
       <p>Gaines Capital LLC (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;) operates the Stroke Limit Golf&trade; web application at <strong>strokelimit.com</strong> and related Pro Shop pages (collectively, the &ldquo;Service&rdquo;). This Privacy Policy explains what information we collect, how it is processed, which third-party service providers help power the Service, and how you can request deletion of your data.</p>
 
       <div class="callout">
-        <strong>Plain-English Summary:</strong> Stroke Limit Golf&trade; is built as a zero-download browser app. You do not need to create an account to use the free GPS rangefinder or Holes 1 through 3. Your GPS location stays on your device. We only transmit data off your device when you join or sync a live outing room, submit an optional email for a 19th-Hole recap or Pro Shop waitlist, or complete a pass purchase through Stripe.
+        <strong>Plain-English Summary:</strong> Stroke Limit Golf&trade; is built as a zero-download browser app. You do not need to create an account to use the free GPS rangefinder or Holes 1 through 3. Your GPS location stays on your device. We use Google Analytics (GA4 <code>G-BWMN8YPVXQ</code>) for aggregate app usage measurement, and we only transmit personal data off your device when you join or sync a live outing room, submit an optional email for a 19th-Hole recap or Pro Shop waitlist, or complete a pass purchase through Stripe.
       </div>
 
       <h2>1. Information Stored Locally on Your Device</h2>
@@ -197,8 +197,9 @@
       <h2>3. Optional Guest Recap Email (GoHighLevel Webhook)</h2>
       <p>When a guest joins a 1st-Tee Lobby or waits in the 1st-Tee Waiting Room, entering an email address is completely optional. If you choose to provide your email address for a 19th-Hole scorecard recap, your display name, email address, outing name, room code, and round summary are sent via an automated webhook to our customer relationship management platform, <strong>GoHighLevel (LeadConnector)</strong>, to deliver your scorecard recap and occasional Stroke Limit Golf&trade; updates. You can opt out of marketing emails at any time using the unsubscribe link in any email or by contacting us.</p>
 
-      <h2>4. Pro Shop Waitlist (Make.com Webhook)</h2>
-      <p>If you submit your email address through the Pro Shop Drop #1 waitlist form, your email address and submission timestamp are transmitted via an automated webhook powered by <strong>Make.com</strong> to record your early access spot and send your 15% Pro Shop launch notification. We also save your confirmation state locally in your browser so you see your waitlist status when you return.</p>
+      <h2>4. Pro Shop Waitlist &amp; Analytics (Firebase API &amp; Google Analytics 4)</h2>
+      <p>When you visit strokelimit.com, we use <strong>Google Analytics 4 (GA4, Measurement ID <code>G-BWMN8YPVXQ</code>)</strong> to understand aggregate page views and feature usage across the web app.</p>
+      <p>If you previously submitted or submit your email address through a Pro Shop Drop #1 waitlist form, your email address, pass tier, and submission timestamp are transmitted over HTTPS to our backend endpoint at <strong><code>websitesecretshopper.com/api/slg-proshop-waitlist</code></strong> (hosted on Google Firebase Cloud Functions for Gaines Capital LLC) to record your early access spot and coordinate your 15% Pro Shop launch notification. We may also save confirmation state locally in your browser.</p>
 
       <h2>5. HTML5 On-Device GPS Geolocation &amp; Map Tiles</h2>
       <p>When you tap <strong>Locate Me (Live GPS)</strong>, <strong>Measure My Drive</strong>, or <strong>Nearby Courses</strong>, the Service requests access to your device's location through the standard HTML5 browser Geolocation API (<code>navigator.geolocation</code>).</p>
@@ -213,7 +214,7 @@
       <p>Purchases of the Single Outing Pass ($9.99 one-time) and Season Pass ($39/yr Founding Golfer Rate or $49/yr regular rate) are processed securely by <strong>Stripe</strong> via Stripe Checkout and Payment Links. When you complete a purchase, Stripe collects your payment method, billing details, and email address under Stripe's own privacy and security standards. Gaines Capital LLC does not see, process, or store your full credit card number on its servers. We receive order metadata (such as customer email, pass tier, and subscription status) to issue pass unlock access, send receipts, and manage cancellations.</p>
 
       <h2>7. How We Use &amp; Share Information</h2>
-      <p>We use the information described above strictly to operate the Service, sync live outings across participating devices, deliver requested 19th-Hole recaps and Pro Shop notifications, process passes, prevent abuse, and improve reliability. <strong>We do not sell your personal information to third parties.</strong> We share information only with the service providers necessary to deliver the features you choose to use (Google Firebase, GoHighLevel, Make.com, Stripe, and map/course data providers) or when required by law.</p>
+      <p>We use the information described above strictly to operate the Service, sync live outings across participating devices, measure aggregate app performance, deliver requested 19th-Hole recaps and Pro Shop notifications, process passes, prevent abuse, and improve reliability. <strong>We do not sell your personal information to third parties.</strong> We share information only with the service providers necessary to deliver the features you choose to use (Google Firebase / <code>websitesecretshopper.com/api/slg-proshop-waitlist</code>, Google Analytics 4, GoHighLevel, Stripe, and map/course data providers) or when required by law.</p>
 
       <h2>8. Data Retention &amp; Deletion Requests</h2>
       <p>We retain email records and transaction metadata only as long as needed to deliver the Service, honor active passes, satisfy tax and accounting obligations, or until you request deletion. Active live room records in Firebase Firestore are maintained to support live and recently completed rounds.</p>
@@ -229,7 +230,7 @@
       <p>If you have questions about this Privacy Policy or wish to exercise your privacy rights, contact us at:</p>
       <p>
         <strong>Gaines Capital LLC</strong><br />
-        522 W Riverside Ave #7688<br />
+        522 W Riverside Ave Ste 7688<br />
         Spokane, WA 99201<br />
         Email: <a href="mailto:matt@go.strokelimit.com">matt@go.strokelimit.com</a>
       </p>
